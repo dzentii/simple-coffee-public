@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package simplecoffee.scheduling.v1;
+
+service SchedulingInternalService {
+  rpc GetDashboardSummary(DashboardSummaryRequest) returns (DashboardSummaryResponse);
+  rpc GetUserSummary(UserSummaryRequest) returns (UserSummaryResponse);
+}
+
+message DashboardSummaryRequest {
+  string date_from = 1;
+  string date_to = 2;
+  string coffee_shop_id = 3;
+}
+
+message DashboardSummaryResponse {
+  int32 total_shifts = 1;
+  double total_shift_hours = 2;
+  int32 pending_wishes_count = 3;
+  double total_payroll = 4;
+  double total_penalties_in_period = 5;
+  double net_labor_cost = 6;
+}
+
+message UserSummaryRequest {
+  string user_id = 1;
+  string date_from = 2;
+  string date_to = 3;
+}
+
+message UserSummaryResponse {
+  int32 total_shifts_in_period = 1;
+  double total_hours_in_period = 2;
+  int32 wishes_submitted = 3;
+  double total_penalties_amount = 4;
+  int32 past_shifts_count = 5;
+  int32 future_shifts_count = 6;
+}

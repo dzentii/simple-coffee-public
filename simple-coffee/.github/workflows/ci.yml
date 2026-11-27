@@ -1,0 +1,144 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "simple-coffee-backend/**"
+      - "Simple-coffee-calendar-main/**"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/deploy.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "simple-coffee-backend/**"
+      - "Simple-coffee-calendar-main/**"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: simple-coffee-backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        env:
+          NPM_CONFIG_AUDIT: "false"
+          NPM_CONFIG_FUND: "false"
+          NPM_CONFIG_UPDATE_NOTIFIER: "false"
+          NPM_CONFIG_FETCH_RETRIES: "5"
+          NPM_CONFIG_FETCH_RETRY_MINTIMEOUT: "20000"
+          NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT: "120000"
+          NPM_CONFIG_NETWORK_TIMEOUT: "600000"
+        run: |
+          set -euo pipefail
+
+          for attempt in 1 2 3; do
+            if [ -f package-lock.json ]; then
+              npm ci --no-audit --no-fund --prefer-offline --progress=false && break
+            else
+              npm install --no-audit --no-fund --prefer-offline --progress=false && break
+            fi
+
+            if [ "$attempt" -eq 3 ]; then
+              echo "npm install failed after ${attempt} attempts"
+              exit 1
+            fi
+
+            sleep $((attempt * 10))
+          done
+
+      - name: Build backend
+        run: npm run build
+
+      - name: Run backend tests (if configured)
+        run: |
+          TEST_SCRIPT="$(node -p "require('./package.json').scripts?.test || ''")"
+          if echo "$TEST_SCRIPT" | grep -qi "no test specified"; then
+            echo "Backend tests are not configured yet. Skipping."
+            exit 0
+          fi
+          npm test
+
+  frontend:
+    name: Frontend Build And Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: Simple-coffee-calendar-main
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        env:
+          NPM_CONFIG_AUDIT: "false"
+          NPM_CONFIG_FUND: "false"
+          NPM_CONFIG_UPDATE_NOTIFIER: "false"
+          NPM_CONFIG_FETCH_RETRIES: "5"
+          NPM_CONFIG_FETCH_RETRY_MINTIMEOUT: "20000"
+          NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT: "120000"
+          NPM_CONFIG_NETWORK_TIMEOUT: "600000"
+        run: |
+          set -euo pipefail
+
+          for attempt in 1 2 3; do
+            if [ -f package-lock.json ]; then
+              npm ci --no-audit --no-fund --prefer-offline --progress=false && break
+            else
+              npm install --no-audit --no-fund --prefer-offline --progress=false && break
+            fi
+
+            if [ "$attempt" -eq 3 ]; then
+              echo "npm install failed after ${attempt} attempts"
+              exit 1
+            fi
+
+            sleep $((attempt * 10))
+          done
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Setup Chrome
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Run frontend tests (headless)
+        env:
+          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          TEST_SCRIPT="$(node -p "require('./package.json').scripts?.test || ''")"
+          if [ -z "$TEST_SCRIPT" ]; then
+            echo "No test script found. Skipping."
+            exit 0
+          fi
+          xvfb-run -a npm test -- --watch=false --browsers=ChromeHeadlessNoSandbox --no-progress

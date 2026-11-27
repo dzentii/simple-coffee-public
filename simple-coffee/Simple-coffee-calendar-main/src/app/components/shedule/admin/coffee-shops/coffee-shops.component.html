@@ -1,0 +1,361 @@
+<app-legacy-layout mode="admin">
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Header -->
+    <header class="header">
+      <div>
+        <h1>Управление кофейнями</h1>
+        <p class="subtitle">Управление всей сетью кофеен</p>
+      </div>
+      <button class="btn-add" (click)="showAddModal = true" [disabled]="isLoading">
+        Добавить
+      </button>
+    </header>
+
+    <!-- Loading State -->
+    <div *ngIf="isLoading" class="loading">
+      <div class="spinner"></div>
+      <p>Загрузка...</p>
+    </div>
+
+    <!-- Error State -->
+    <div *ngIf="error && !isLoading" class="error-message">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="8" x2="12" y2="12"/>
+        <line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <span>{{ error }}</span>
+      <button class="retry-btn" (click)="loadCoffeeShops()">Попробовать снова</button>
+    </div>
+
+    <!-- Content -->
+    <div *ngIf="!isLoading && !error">
+      <!-- Counter -->
+      <div class="counter">
+        Всего кофеен – {{ totalShops }}
+      </div>
+
+      <!-- Coffee Shops Grid -->
+      <div class="shops-grid" *ngIf="coffeeShops && coffeeShops.length > 0">
+        <div class="shop-card" *ngFor="let shop of coffeeShops">
+          <div class="shop-header">
+            <h3 class="shop-name">{{ shop.name }}</h3>
+            <div class="shop-actions">
+              <button class="action-btn" (click)="editShop(shop)" title="Редактировать">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                </svg>
+              </button>
+              <button 
+                *ngIf="shop.isActive" 
+                class="action-btn delete" 
+                (click)="deleteShop(shop)" 
+                title="Деактивировать">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"/>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                </svg>
+              </button>
+              <button 
+                *ngIf="!shop.isActive" 
+                class="action-btn activate" 
+                (click)="activateShop(shop)" 
+                title="Активировать">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="shop-info">
+            <div class="shop-address">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                <circle cx="12" cy="10" r="3"/>
+              </svg>
+              <span>{{ shop.address }}</span>
+            </div>
+
+            <div class="shop-phone">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+              </svg>
+              <span>{{ shop.phone }}</span>
+            </div>
+
+            <div class="shop-ip" *ngIf="shop.individualEntrepreneur">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="7" r="4"/>
+                <path d="M5.5 21a6.5 6.5 0 0 1 13 0"/>
+              </svg>
+              <span>ИП: {{ shop.individualEntrepreneur }}</span>
+            </div>
+
+            <div class="shop-hours">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+              <span>{{ shop.openTime }} — {{ shop.closeTime }}</span>
+            </div>
+
+            <div class="shop-timezone">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+              <span>{{ shop.timezone }}</span>
+            </div>
+          </div>
+
+          <div class="shop-footer">
+            <div class="shop-employees">
+              Макс. бариста: {{ shop.maxBaristasPerShift }}
+            </div>
+            <div class="shop-status" [class.inactive]="!shop.isActive">
+              {{ shop.isActive ? 'Активна' : 'Неактивна' }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div *ngIf="!coffeeShops || coffeeShops.length === 0" class="empty-state">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
+          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
+        </svg>
+        <h3>Кофейни не найдены</h3>
+        <p>Начните с создания первой кофейни</p>
+        <button class="btn-add" (click)="showAddModal = true">Добавить кофейню</button>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Add/Edit Modal -->
+  <div class="modal-overlay" *ngIf="showAddModal" appBackdropCloseGuard (click)="closeModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <button class="close-btn" (click)="closeModal()">×</button>
+        <h3>{{ editingShop ? 'Редактировать кофейню' : 'Добавить кофейню' }}</h3>
+      </div>
+      
+      <div class="modal-body">
+        <!-- Error in Modal -->
+        <div *ngIf="error" class="error-message-modal">
+          {{ error }}
+        </div>
+
+        <form (ngSubmit)="saveShop()">
+          <div class="form-group">
+            <label>Название <span class="required">*</span></label>
+            <input 
+              type="text" 
+              class="form-control" 
+              placeholder="Simple Coffee..."
+              [(ngModel)]="formData.name"
+              name="name"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label>ИП</label>
+            <div class="entrepreneur-picker">
+              <button
+                type="button"
+                class="form-control entrepreneur-toggle"
+                (click)="toggleEntrepreneurDropdown($event)"
+              >
+                <span>{{ getSelectedEntrepreneurName() }}</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </button>
+              <div class="dropdown-menu entrepreneur-dropdown" *ngIf="showEntrepreneurDropdown" (click)="$event.stopPropagation()">
+                <button type="button" class="dropdown-item entrepreneur-clear" (click)="selectEntrepreneur(null)">
+                  Без ИП
+                </button>
+                <div class="dropdown-divider"></div>
+
+                <div *ngIf="individualEntrepreneurs.length === 0" class="dropdown-empty">
+                  В справочнике пока нет ИП
+                </div>
+
+                <div
+                  *ngFor="let entrepreneur of individualEntrepreneurs; trackBy: trackByEntrepreneur"
+                  class="entrepreneur-row"
+                >
+                  <button type="button" class="entrepreneur-select-btn" (click)="selectEntrepreneur(entrepreneur)">
+                    <span class="entrepreneur-name">{{ entrepreneur.name }}</span>
+                    <span class="entrepreneur-hint">Выбрать для кофейни</span>
+                  </button>
+                  <div class="entrepreneur-actions">
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      (click)="openEntrepreneurEditor(entrepreneur, $event)"
+                      title="Редактировать"
+                    >
+                      ✎
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-btn danger"
+                      (click)="deleteEntrepreneur(entrepreneur, $event)"
+                      title="Удалить"
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+
+                <div class="dropdown-divider"></div>
+                <button type="button" class="dropdown-item entrepreneur-add-btn" (click)="openEntrepreneurEditor(null, $event)">
+                  + Добавить
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Адрес <span class="required">*</span></label>
+            <input 
+              type="text" 
+              class="form-control" 
+              placeholder="Ул. Ленина, 15"
+              [(ngModel)]="formData.address"
+              name="address"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label>Телефон <span class="required">*</span></label>
+            <input 
+              type="tel" 
+              class="form-control" 
+              placeholder="+7 (000) 000-00-00"
+              [(ngModel)]="formData.phone"
+              name="phone"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label>Время работы</label>
+            <div class="time-inputs">
+              <input 
+                type="time" 
+                class="form-control" 
+                [(ngModel)]="formData.openTime"
+                name="openTime"
+              >
+              <span>—</span>
+              <input 
+                type="time" 
+                class="form-control" 
+                [(ngModel)]="formData.closeTime"
+                name="closeTime"
+              >
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Часовой пояс</label>
+            <select 
+              class="form-control" 
+              [(ngModel)]="formData.timezone"
+              name="timezone"
+            >
+              <option value="Europe/Kaliningrad">Europe/Kaliningrad (GMT+2)</option>
+              <option value="Asia/Yekaterinburg">Asia/Yekaterinburg (GMT+5)</option>
+              <option value="Europe/Samara">Europe/Samara (GMT+4)</option>
+              <option value="Asia/Omsk">Asia/Omsk (GMT+6)</option>
+              <option value="Asia/Novosibirsk">Asia/Novosibirsk (GMT+7)</option>
+              <option value="Asia/Krasnoyarsk">Asia/Krasnoyarsk (GMT+7)</option>
+              <option value="Asia/Irkutsk">Asia/Irkutsk (GMT+8)</option>
+              <option value="Asia/Yakutsk">Asia/Yakutsk (GMT+9)</option>
+              <option value="Asia/Vladivostok">Asia/Vladivostok (GMT+10)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>IP-адреса для attendance</label>
+            <textarea
+              class="form-control"
+              rows="4"
+              placeholder="192.168.0.10&#10;192.168.0.11"
+              [(ngModel)]="attendanceAllowedIpsText"
+              name="attendanceAllowedIpsText"
+            ></textarea>
+            <small class="form-hint">Один IP на строку. Доступ к началу и завершению смены будет только с этих адресов.</small>
+          </div>
+
+          <div class="form-group">
+            <label>Максимум бариста в смену <span class="required">*</span></label>
+            <input 
+              type="number" 
+              class="form-control" 
+              min="1"
+              [(ngModel)]="formData.maxBaristasPerShift"
+              name="maxBaristasPerShift"
+              required
+            >
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" (click)="closeModal()" [disabled]="isLoading">
+              Отменить
+            </button>
+            <button type="submit" class="btn-primary" [disabled]="isLoading">
+              {{ isLoading ? 'Сохранение...' : (editingShop ? 'Сохранить' : 'Добавить') }}
+            </button>
+          </div>
+        </form>
+      </div>
+  </div>
+</div>
+
+<!-- Entrepreneur Editor Modal -->
+<div class="modal-overlay entrepreneur-editor-overlay" *ngIf="showEntrepreneurEditor" appBackdropCloseGuard (click)="closeEntrepreneurEditor()">
+  <div class="modal entrepreneur-editor-modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <button class="close-btn" (click)="closeEntrepreneurEditor()">×</button>
+      <h3>{{ editingEntrepreneur ? 'Редактировать ИП' : 'Добавить ИП' }}</h3>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="error" class="error-message-modal">
+        {{ error }}
+      </div>
+
+      <div class="form-group">
+        <label>Название ИП</label>
+        <input
+          type="text"
+          class="form-control"
+          placeholder="ИП Иванов И.И."
+          [(ngModel)]="entrepreneurDraftName"
+          name="entrepreneurDraftName"
+        >
+        <small class="form-hint">Переименование автоматически применится ко всем кофейням с этим ИП.</small>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" (click)="closeEntrepreneurEditor()" [disabled]="isEntrepreneurSaving || isEntrepreneurDeleting">
+        Отменить
+      </button>
+      <button type="button" class="btn-primary" (click)="saveEntrepreneur()" [disabled]="isEntrepreneurSaving || isEntrepreneurDeleting">
+        {{ isEntrepreneurSaving ? 'Сохранение...' : (editingEntrepreneur ? 'Сохранить' : 'Добавить') }}
+      </button>
+    </div>
+  </div>
+</div>
+</app-legacy-layout>

@@ -1,0 +1,21 @@
+FROM node:18-alpine
+
+RUN apk update && apk upgrade --no-cache
+
+WORKDIR /app
+
+# Копируем package файлы
+COPY package*.json ./
+COPY tsconfig.json ./
+
+# Устанавливаем зависимости
+RUN npm install
+
+# Копируем исходный код
+COPY . .
+
+EXPOSE 5000
+
+ENV NODE_ENV=development
+
+CMD ["npm", "run", "dev"]

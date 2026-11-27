@@ -1,0 +1,151 @@
+<app-legacy-layout mode="admin">
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <tui-loader *ngIf="isLoading" [showLoader]="true" textContent="Загрузка данных..." size="l" />
+
+    <div *ngIf="error && !isLoading" class="error-message">
+      <tui-icon icon="@tui.alert-circle" />
+      <p>{{ error }}</p>
+    </div>
+
+    <div *ngIf="!isLoading && !error">
+      <!-- Page title -->
+      <div class="page-header">
+        <h1>Обзор системы</h1>
+        <p class="subtitle">Статистика за последние 30 дней</p>
+      </div>
+
+      <!-- Info hint -->
+      <div class="section-hint">
+        <tui-icon icon="@tui.info" class="hint-icon" />
+        <span>Статистика системы за последние 30 дней</span>
+      </div>
+
+      <!-- Stats Cards (small) -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon orange">
+            <tui-icon icon="@tui.home" />
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">Общее число филиалов кофеен – {{ totalShops }}</div>
+          </div>
+          <div class="stat-trend">
+            <tui-icon icon="@tui.trending-up" class="trend-icon-svg" />
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon orange">
+            <tui-icon icon="@tui.users" />
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">Общее количество сотрудников – {{ totalEmployees }}</div>
+          </div>
+          <div class="stat-trend">
+            <tui-icon icon="@tui.trending-up" class="trend-icon-svg" />
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon orange">
+            <tui-icon icon="@tui.credit-card" />
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">Общий ФОТ (30 дней) – {{ formatCurrency(totalWage) }}</div>
+          </div>
+          <div class="stat-trend">
+            <tui-icon icon="@tui.trending-up" class="trend-icon-svg" />
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon orange">
+            <tui-icon icon="@tui.clock" />
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">Общая отработка часов – {{ totalHours }}ч</div>
+          </div>
+          <div class="stat-trend">
+            <tui-icon icon="@tui.trending-up" class="trend-icon-svg" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Additional Stats (large cards) -->
+      <div class="info-grid">
+        <div class="info-card">
+          <div class="info-header">
+            <h3>Среднее количество часов на сотрудника</h3>
+            <tui-icon icon="@tui.trending-up" class="trend-icon-svg orange" />
+          </div>
+          <div class="info-value">{{ avgHoursPerEmployee }} ч</div>
+          <div class="info-subtitle">За последние 30 дней</div>
+        </div>
+
+        <div class="info-card">
+          <div class="info-header">
+            <h3>Открытых attendance-смен</h3>
+            <tui-icon icon="@tui.clock" class="trend-icon-svg orange" />
+          </div>
+          <div class="info-value">{{ activeAttendanceSessions }}</div>
+          <div class="info-subtitle">Сотрудники еще не завершили смену</div>
+        </div>
+
+        <div class="info-card">
+          <div class="info-header">
+            <h3>Опоздания за период</h3>
+            <tui-icon icon="@tui.alert-circle" class="trend-icon-svg orange" />
+          </div>
+          <div class="info-value">{{ formatMinutes(attendanceLateMinutes) }}</div>
+          <div class="info-subtitle">Суммарно по attendance за 30 дней</div>
+        </div>
+
+        <div class="info-card">
+          <div class="info-header">
+            <h3>Засчитано по attendance</h3>
+            <tui-icon icon="@tui.chart-bar" class="trend-icon-svg orange" />
+          </div>
+          <div class="info-value">{{ attendanceWorkedHours }} ч</div>
+          <div class="info-subtitle">Фактически учтенные часы</div>
+        </div>
+      </div>
+
+      <!-- Coffee Shops Table -->
+      <div class="table-container">
+        <div class="section-hint">
+          <tui-icon icon="@tui.info" class="hint-icon" />
+          <span>Производительность по филиалам</span>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Кофейня</th>
+                <th>Адрес</th>
+                <th>ФОТ</th>
+                <th>Часов</th>
+                <th>Сотрудников</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let shop of coffeeShops">
+                <td class="shop-name">{{ shop.name }}</td>
+                <td class="shop-address">{{ shop.address }}</td>
+                <td class="shop-wage">{{ formatCurrency(shop.totalWage) }}</td>
+                <td class="shop-hours">{{ shop.hours }} ч</td>
+                <td class="shop-employees">{{ shop.employees }}</td>
+              </tr>
+              <tr *ngIf="coffeeShops?.length === 0">
+                <td colspan="5" class="empty-state">Нет данных для отображения</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</app-legacy-layout>
+

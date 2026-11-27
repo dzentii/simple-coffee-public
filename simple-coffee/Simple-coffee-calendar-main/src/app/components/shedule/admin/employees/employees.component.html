@@ -1,0 +1,273 @@
+<app-legacy-layout mode="admin">
+
+      <!-- Main Content -->
+      <main class="main-content">
+        <!-- Header -->
+        <header class="header">
+          <div>
+            <h1>Управление сотрудниками</h1>
+            <p class="subtitle">{{ pageSubtitle }}</p>
+          </div>
+          <button class="btn-add" *ngIf="canEdit()" (click)="openAddModal()">
+            Добавить
+          </button>
+        </header>
+
+        <!-- Filters -->
+        <div class="filters">
+          <div class="counter">
+            Всего сотрудников – {{ total }}
+          </div>
+          <div class="filter-dropdown" *ngIf="canEdit()">
+            <button class="filter-btn" (click)="showCoffeeShopFilter = !showCoffeeShopFilter">
+              {{ selectedCoffeeShop }}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </button>
+            <div class="dropdown-menu" *ngIf="showCoffeeShopFilter">
+              <button class="dropdown-item" (click)="selectCoffeeShop('Все кофейни')">Все кофейни</button>
+              <button
+                *ngFor="let shop of coffeeShops"
+                class="dropdown-item"
+                (click)="selectCoffeeShop(shop.name)"
+              >
+                {{ shop.name }}
+                <span class="dropdown-subtitle">{{ shop.address }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="table-container">
+          <table class="employees-table">
+            <thead>
+              <tr>
+                <th>Сотрудник</th>
+                <th>Роль</th>
+                <th>Кофейня</th>
+                <th>Ставка</th>
+                <th *ngIf="canEdit()"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let employee of filteredEmployees">
+                <td class="employee-name">{{ employee.name }}</td>
+                <td class="employee-role">{{ getRoleName(employee.role) }}</td>
+                <td class="employee-shop">
+                  <ng-container *ngIf="canEdit(); else readonlyCoffeeShop">
+                    <select
+                      class="inline-coffee-shop-select"
+                      [disabled]="isCoffeeShopUpdating(employee._id)"
+                      [ngModel]="getCoffeeShopId(employee.coffeeShop)"
+                      (ngModelChange)="updateEmployeeCoffeeShop(employee, $event)"
+                      [ngModelOptions]="{ standalone: true }"
+                    >
+                      <option value="" disabled>Выберите кофейню</option>
+                      <option *ngFor="let shop of coffeeShops" [value]="shop._id">
+                        {{ shop.name }}
+                      </option>
+                    </select>
+                  </ng-container>
+                  <ng-template #readonlyCoffeeShop>
+                    {{ getCoffeeShopName(employee.coffeeShop) }}
+                  </ng-template>
+                </td>
+                <td class="employee-rate">{{ employee.hourlyRate }}</td>
+                <td class="employee-actions" *ngIf="canEdit()">
+                  <button type="button" class="action-btn" (click)="openEditModal(employee)">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                    </svg>
+                  </button>
+                  <button type="button" class="action-btn delete" (click)="deleteEmployee(employee)">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="3 6 5 6 21 6"/>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                    </svg>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="empty-state" *ngIf="!loading && filteredEmployees.length === 0">
+          <p>Сотрудники не найдены</p>
+        </div>
+
+        <div class="pagination" *ngIf="totalPages > 1">
+          <button
+            type="button"
+            class="pagination-btn pagination-btn_nav"
+            (click)="changePage(currentPage - 1)"
+            [disabled]="currentPage === 1"
+          >
+            ‹
+          </button>
+
+          <button
+            type="button"
+            class="pagination-btn"
+            *ngFor="let page of getPageNumbers()"
+            [class.active]="page === currentPage"
+            (click)="changePage(page)"
+          >
+            {{ page }}
+          </button>
+
+          <button
+            type="button"
+            class="pagination-btn pagination-btn_nav"
+            (click)="changePage(currentPage + 1)"
+            [disabled]="currentPage === totalPages"
+          >
+            ›
+          </button>
+        </div>
+
+        <div class="pagination-summary" *ngIf="total > 0">
+          Страница {{ currentPage }} из {{ totalPages }}. Всего сотрудников: {{ total }}
+        </div>
+      </main>
+
+      <!-- Add/Edit Modal -->
+<div class="modal-overlay" *ngIf="showModal" appBackdropCloseGuard (click)="closeModal()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <h3>{{ isEditMode ? 'Редактировать сотрудника' : 'Добавить сотрудника' }}</h3>
+
+    <form>
+      <div class="form-group">
+        <label>Роль</label>
+        <button
+          type="button"
+          class="form-select"
+          (click)="showRoleDropdown = !showRoleDropdown"
+        >
+          <span>{{ formData.role }}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+        <div class="dropdown-menu" *ngIf="showRoleDropdown">
+          <button
+            type="button"
+            class="dropdown-item"
+            (click)="selectRole('Управляющий')"
+          >
+            Управляющий
+          </button>
+          <button
+            type="button"
+            class="dropdown-item"
+            (click)="selectRole('Менеджер')"
+          >
+            Менеджер
+          </button>
+          <button
+            type="button"
+            class="dropdown-item"
+            (click)="selectRole('Администратор')"
+          >
+            Администратор
+          </button>
+          <button
+            type="button"
+            class="dropdown-item"
+            (click)="selectRole('Бариста')"
+          >
+            Бариста
+          </button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Имя и Фамилия</label>
+        <input
+          type="text"
+          class="form-control"
+          placeholder="Иван Иванов"
+          [(ngModel)]="formData.name"
+          name="name"
+        >
+      </div>
+
+      <div class="form-group">
+        <label>Филиал</label>
+        <button
+          type="button"
+          class="form-select"
+          (click)="showShopDropdown = !showShopDropdown"
+        >
+          <span>{{ formData.coffeeShop }}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+        <div class="dropdown-menu" *ngIf="showShopDropdown">
+          <button
+            *ngFor="let shop of coffeeShops"
+            type="button"
+            class="dropdown-item"
+            (click)="selectShop(shop.name)"
+          >
+            {{ shop.name }}
+            <span class="dropdown-subtitle">{{ shop.address }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Ставка ₽ / ч</label>
+        <input
+          type="text"
+          class="form-control"
+          placeholder="350"
+          [(ngModel)]="formData.hourlyRate"
+          name="hourlyRate"
+        >
+      </div>
+
+      <div class="form-group">
+        <label>Email</label>
+        <input
+          type="email"
+          class="form-control"
+          placeholder="user@example.com"
+          [(ngModel)]="formData.login"
+          name="login"
+        >
+        <small style="color: #666; font-size: 0.75rem; margin-top: 0.25rem; display: block;">
+          Используется для входа в систему
+          <span *ngIf="isEditMode">. Можно оставить пустым, чтобы убрать email у сотрудника</span>
+        </small>
+      </div>
+
+      <div class="form-group">
+        <label>Пароль {{ isEditMode ? '(оставьте пустым, чтобы не менять)' : '' }}</label>
+        <input
+          type="password"
+          class="form-control"
+          placeholder="••••••••"
+          [(ngModel)]="formData.password"
+          name="password"
+        >
+      </div>
+    </form>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" (click)="closeModal()">Отменить</button>
+      <button
+        class="btn-primary"
+        (click)="submitForm()"
+        [disabled]="!isFormValid()"
+      >
+        {{ isEditMode ? 'Сохранить' : 'Добавить' }}
+      </button>
+  </div>
+</div>
+    </div>
+
+</app-legacy-layout>

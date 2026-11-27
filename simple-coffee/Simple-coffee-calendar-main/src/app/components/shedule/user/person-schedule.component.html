@@ -1,0 +1,312 @@
+<app-legacy-layout [mode]="layoutMode">
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Loading State -->
+    <div *ngIf="isLoading" class="loading-overlay">
+      <div class="spinner"></div>
+      <p>Загрузка данных...</p>
+    </div>
+
+    <!-- Error Message -->
+    <div *ngIf="errorMessage" class="error-banner">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="15" y1="9" x2="9" y2="15"/>
+        <line x1="9" y1="9" x2="15" y2="15"/>
+      </svg>
+      {{ errorMessage }}
+    </div>
+
+    <!-- Header -->
+    <header class="header">
+      <div>
+        <h1>Расписание – {{ employeeName }}</h1>
+        <p class="subtitle">Расписание {{ scheduleRoleLabel }} {{ coffeeShopName }}</p>
+      </div>
+    </header>
+
+    <div
+      *ngIf="attendanceFeedback"
+      class="attendance-banner"
+      [class.attendance-banner_success]="attendanceFeedbackType === 'success'"
+      [class.attendance-banner_error]="attendanceFeedbackType === 'error'"
+    >
+      <svg *ngIf="attendanceFeedbackType === 'error'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="15" y1="9" x2="9" y2="15"/>
+        <line x1="9" y1="9" x2="15" y2="15"/>
+      </svg>
+      <svg *ngIf="attendanceFeedbackType === 'success'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M20 6L9 17l-5-5"/>
+      </svg>
+      {{ attendanceFeedback }}
+    </div>
+
+    <!-- View Toggle -->
+    <div class="view-toggle">
+      <button
+        class="toggle-btn"
+        [class.active]="currentView === 'my'"
+        (click)="currentView = 'my'"
+      >
+        Мое расписание
+      </button>
+      <button
+        class="toggle-btn"
+        [class.active]="currentView === 'all'"
+        (click)="currentView = 'all'"
+      >
+        Вся команда
+      </button>
+    </div>
+
+    <!-- My Schedule View -->
+    <div *ngIf="currentView === 'my'">
+      <!-- Export Button -->
+
+
+      <!-- Calendar Navigation -->
+      <div class="calendar-nav">
+        <button class="nav-btn" (click)="previousWeek()">‹</button>
+        <span class="date-range">{{ weekRangeDisplay }}</span>
+        <button class="nav-btn" (click)="nextWeek()">›</button>
+      </div>
+
+      <!-- My Schedule Grid -->
+      <div class="my-schedule-grid">
+        <div class="day-column" *ngFor="let day of weekDays">
+          <div class="day-header">
+            <span class="day-name">{{ day.dayName }}</span>
+            <span class="day-number">{{ day.dayNumber }}</span>
+          </div>
+
+          <div class="shift-container">
+            <div *ngIf="getMyShift(day.date) as shift"
+                 class="shift-box"
+                 [class.shift-regular]="shift.type === 'work'"
+                 [class.shift-box_expanded]="isShiftExpanded(shift)"
+                 [attr.title]="isShiftExpanded(shift) ? 'Скрыть детали смены' : 'Нажмите, чтобы показать детали'"
+                 (click)="toggleShiftDetails(shift, $event)">
+              <div class="shift-summary">
+                <div class="shift-type">{{ shift.status }}</div>
+                <div
+                  *ngIf="shift.type === 'work'"
+                  class="attendance-state"
+                  [ngClass]="getAttendanceStateClass(shift)"
+                >
+                  {{ getAttendanceStateLabel(shift) }}
+                </div>
+                <div class="shift-time" *ngIf="shift.type === 'work'">{{ shift.startTime }} - {{ shift.endTime }}</div>
+                <div class="shift-hours" *ngIf="shift.type === 'work'">{{ calculateHours(shift.startTime, shift.endTime) }} часов</div>
+              </div>
+              <div class="shift-details" *ngIf="isShiftExpanded(shift)">
+                <div
+                  *ngIf="shift.type === 'work' && getAttendanceMeta(shift) as attendanceMeta"
+                  class="attendance-meta"
+                >
+                  {{ attendanceMeta }}
+                </div>
+                <div
+                  *ngIf="shift.type === 'work' && getAttendanceNote(shift) as attendanceNote"
+                  class="attendance-note"
+                >
+                  {{ attendanceNote }}
+                </div>
+                <div class="attendance-actions" *ngIf="shift.type === 'work' && (canStartAttendance(shift) || canFinishAttendance(shift))">
+                  <button
+                    *ngIf="canStartAttendance(shift)"
+                    class="attendance-btn attendance-btn_start"
+                    type="button"
+                    (click)="startAttendance(shift); $event.stopPropagation()"
+                    [disabled]="attendanceLoadingShiftId === shift._id"
+                  >
+                    {{ attendanceLoadingShiftId === shift._id ? 'Запускаем...' : 'Начать смену' }}
+                  </button>
+                  <button
+                    *ngIf="canFinishAttendance(shift)"
+                    class="attendance-btn attendance-btn_finish"
+                    type="button"
+                    (click)="finishAttendance(shift); $event.stopPropagation()"
+                    [disabled]="attendanceLoadingShiftId === shift._id"
+                  >
+                    {{ attendanceLoadingShiftId === shift._id ? 'Завершаем...' : 'Завершить смену' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div *ngIf="!getMyShift(day.date)" class="no-shift">
+              Нет смены
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Preferences Section -->
+      <div class="preferences-section">
+        <div class="section-header">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="16" x2="12" y2="12"/>
+            <line x1="12" y1="8" x2="12.01" y2="8"/>
+          </svg>
+          <h3>Укажите желаемые часы работы</h3>
+        </div>
+        <p class="section-subtitle">Выберите только те дни, когда хотите оставить пожелание</p>
+
+        <div class="preferences-list">
+          <div class="preference-row" *ngFor="let pref of preferencesDays; let i = index">
+            <div class="pref-day-col">
+              <span class="pref-day">{{ pref.day }}</span>
+              <div class="submitted-wishes" *ngIf="getSubmittedWishesForDate(pref.date).length > 0">
+                <div class="submitted-title">Уже подано:</div>
+                <div
+                  class="submitted-item"
+                  *ngFor="let submittedWish of getSubmittedWishesForDate(pref.date)"
+                >
+                  <span>{{ submittedWish.startTime }} - {{ submittedWish.endTime }}</span>
+                  <span class="wish-status" [ngClass]="getWishStatusClass(submittedWish.status)">
+                    {{ getWishStatusLabel(submittedWish.status) }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="pref-slots">
+              <div class="pref-mode-buttons">
+                <button
+                  class="mode-btn"
+                  type="button"
+                  [class.active]="pref.slots[0]?.startTime === coffeeShopOpenTime && pref.slots[0]?.endTime === '15:00'"
+                  (click)="setDayPreference(i, 'morning')"
+                >
+                  Утренняя смена
+                </button>
+                <button
+                  class="mode-btn"
+                  type="button"
+                  [class.active]="pref.slots[0]?.startTime === '15:00' && pref.slots[0]?.endTime === coffeeShopCloseTime"
+                  (click)="setDayPreference(i, 'evening')"
+                >
+                  Вечерняя смена
+                </button>
+                <button
+                  class="mode-btn"
+                  type="button"
+                  [class.active]="hasDayPreference(i) && !(pref.slots[0]?.startTime === coffeeShopOpenTime && pref.slots[0]?.endTime === '15:00') && !(pref.slots[0]?.startTime === '15:00' && pref.slots[0]?.endTime === coffeeShopCloseTime)"
+                  (click)="setDayPreference(i, 'custom')"
+                >
+                  Кастомное время
+                </button>
+              </div>
+
+              <div class="pref-slot" *ngFor="let slot of pref.slots; let slotIndex = index">
+                <div class="pref-slot-header">
+                  <span>Пожелание</span>
+                  <button
+                    class="slot-remove-btn"
+                    type="button"
+                    (click)="clearDayPreference(i)"
+                  >
+                    Убрать день
+                  </button>
+                </div>
+
+                <div class="pref-time">
+                  <label>Начало с:</label>
+                  <div class="time-spinner">
+                    <button class="spinner-btn" (click)="incrementStartTime(i, slotIndex)">▲</button>
+                    <input type="text" [value]="slot.startTime" readonly class="time-input">
+                    <button class="spinner-btn" (click)="decrementStartTime(i, slotIndex)">▼</button>
+                  </div>
+                </div>
+
+                <div class="pref-time">
+                  <label>Окончание смены:</label>
+                  <div class="time-spinner">
+                    <button class="spinner-btn" (click)="incrementEndTime(i, slotIndex)">▲</button>
+                    <input type="text" [value]="slot.endTime" readonly class="time-input">
+                    <button class="spinner-btn" (click)="decrementEndTime(i, slotIndex)">▼</button>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                *ngIf="canAddSplitSlot(i)"
+                class="add-split-btn"
+                type="button"
+                (click)="setDayPreference(i, 'custom')"
+              >
+                + Добавить пожелание на день
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="preference-actions">
+          <button class="btn-cancel" (click)="resetPreferences()">Сбросить</button>
+          <button class="btn-submit" (click)="savePreferences()">Сохранить доступность</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- All Team View -->
+      <div *ngIf="currentView === 'all'">
+        <!-- Calendar Navigation для команды -->
+        <div class="calendar-nav">
+          <button class="nav-btn" (click)="previousWeek()">‹</button>
+          <span class="date-range">{{ weekRangeDisplay }}</span>
+          <button class="nav-btn" (click)="nextWeek()">›</button>
+        </div>
+
+        <div class="team-table-scroll">
+          <!-- Week Days Header -->
+          <div class="schedule-header">
+            <div class="header-employee">Сотрудник</div>
+            <div class="header-day" *ngFor="let day of weekDays">
+              <div class="day-short">{{ day.dayName }}</div>
+              <div class="day-number">{{ day.dayNumber }}</div>
+            </div>
+          </div>
+
+          <!-- Team Schedule Grid -->
+          <div class="schedule-grid">
+            <div class="schedule-row" *ngFor="let member of teamMembers">
+              <div class="employee-name-cell" [class.current-user]="member.isCurrentUser">
+                {{ member.name }}
+                <span *ngIf="member.isCurrentUser" class="badge-you">Вы</span>
+              </div>
+
+              <div class="shift-cell"
+                  *ngFor="let day of weekDays"
+                  [class.has-shift]="getTeamMemberShift(member.id, day.date)">
+                <div *ngIf="getTeamMemberShift(member.id, day.date) as shift"
+                    class="shift-box"
+                    [class.shift-regular]="shift.type === 'work'">
+                  <div class="shift-type">{{ shift.status }}</div>
+                  <div class="shift-time" *ngIf="shift.type === 'work'">
+                    {{ shift.startTime }} - {{ shift.endTime }}
+                  </div>
+                  <div class="shift-hours" *ngIf="shift.type === 'work'">
+                    {{ calculateHours(shift.startTime, shift.endTime) }} ч
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div *ngIf="teamMembers.length === 0" class="empty-state">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <p>Нет данных о команде</p>
+        </div>
+      </div>
+  </main>
+</app-legacy-layout>

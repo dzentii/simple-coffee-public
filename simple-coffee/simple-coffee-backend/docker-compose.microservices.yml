@@ -1,0 +1,286 @@
+services:
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: npm run dev:gateway
+    ports:
+      - '5000:5000'
+    environment:
+      - NODE_ENV=development
+      - NODE_OPTIONS=${API_GATEWAY_NODE_OPTIONS:---max-old-space-size=256}
+      - GATEWAY_PORT=${GATEWAY_PORT:-5000}
+      - AUTH_SERVICE_URL=http://auth-service:5001
+      - IDENTITY_SERVICE_URL=http://identity-service:5002
+      - USE_IDENTITY_SERVICE=${USE_IDENTITY_SERVICE:-true}
+      - USE_IDENTITY_GRPC=${USE_IDENTITY_GRPC:-true}
+      - IDENTITY_GRPC_URL=${IDENTITY_GRPC_URL:-identity-service:6002}
+      - SCHEDULING_SERVICE_URL=http://scheduling-service:5003
+      - STATS_SERVICE_URL=http://stats-service:5004
+      - REDIS_URL=${MICROSERVICES_REDIS_URL:-redis://redis:6379}
+      - JWT_SECRET=${JWT_SECRET:-your-dev-jwt-secret-change-in-production}
+      - PERSONAL_DATA_ENCRYPTION_KEY=${PERSONAL_DATA_ENCRYPTION_KEY:-change-this-very-long-personal-data-key}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-your-dev-refresh-secret-change-in-production}
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-internal-dev-token}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      - auth-service
+      - identity-service
+      - scheduling-service
+      - stats-service
+    networks:
+      - simple-coffee-network
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: npm run dev:auth-service
+    ports:
+      - '5001:5001'
+    environment:
+      - NODE_ENV=development
+      - NODE_OPTIONS=${AUTH_SERVICE_NODE_OPTIONS:---max-old-space-size=384}
+      - AUTH_SERVICE_PORT=${AUTH_SERVICE_PORT:-5001}
+      - MONGODB_URI=${MICROSERVICES_MONGODB_URI:-mongodb://admin:password@mongo:27017/simple-coffee?authSource=admin&replicaSet=rs0}
+      - MONGODB_DB_NAME=${IDENTITY_MONGODB_DB_NAME:-simple-coffee-identity}
+      - REDIS_URL=${MICROSERVICES_REDIS_URL:-redis://redis:6379}
+      - JWT_SECRET=${JWT_SECRET:-your-dev-jwt-secret-change-in-production}
+      - PERSONAL_DATA_ENCRYPTION_KEY=${PERSONAL_DATA_ENCRYPTION_KEY:-change-this-very-long-personal-data-key}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-your-dev-refresh-secret-change-in-production}
+      - USE_IDENTITY_SERVICE=${USE_IDENTITY_SERVICE:-true}
+      - USE_IDENTITY_GRPC=${USE_IDENTITY_GRPC:-true}
+      - IDENTITY_SERVICE_URL=http://identity-service:5002
+      - IDENTITY_GRPC_URL=${IDENTITY_GRPC_URL:-identity-service:6002}
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-internal-dev-token}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MOODLE_BASE_URL=${MOODLE_BASE_URL:-https://learning.example.com}
+      - MOODLE_MOBILE_SERVICE=${MOODLE_MOBILE_SERVICE:-moodle_mobile_app}
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      - identity-service
+      - redis
+    networks:
+      - simple-coffee-network
+
+  identity-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: npm run dev:identity-service
+    ports:
+      - '5002:5002'
+    environment:
+      - NODE_ENV=development
+      - NODE_OPTIONS=${IDENTITY_SERVICE_NODE_OPTIONS:---max-old-space-size=512}
+      - IDENTITY_SERVICE_PORT=${IDENTITY_SERVICE_PORT:-5002}
+      - MONGODB_URI=${MICROSERVICES_MONGODB_URI:-mongodb://admin:password@mongo:27017/simple-coffee?authSource=admin&replicaSet=rs0}
+      - MONGODB_DB_NAME=${IDENTITY_MONGODB_DB_NAME:-simple-coffee-identity}
+      - REDIS_URL=${MICROSERVICES_REDIS_URL:-redis://redis:6379}
+      - JWT_SECRET=${JWT_SECRET:-your-dev-jwt-secret-change-in-production}
+      - PERSONAL_DATA_ENCRYPTION_KEY=${PERSONAL_DATA_ENCRYPTION_KEY:-change-this-very-long-personal-data-key}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-your-dev-refresh-secret-change-in-production}
+      - IDENTITY_GRPC_PORT=${IDENTITY_GRPC_PORT:-6002}
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-internal-dev-token}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MOODLE_BASE_URL=${MOODLE_BASE_URL:-https://learning.example.com}
+      - MOODLE_MOBILE_SERVICE=${MOODLE_MOBILE_SERVICE:-moodle_mobile_app}
+      - MOODLE_SYNC_ENABLED=${MOODLE_SYNC_ENABLED:-false}
+      - MOODLE_SYNC_RUN_ON_START=${MOODLE_SYNC_RUN_ON_START:-true}
+      - MOODLE_SYNC_INTERVAL_MS=${MOODLE_SYNC_INTERVAL_MS:-300000}
+      - MOODLE_SERVICE_TOKEN_ENCRYPTED=${MOODLE_SERVICE_TOKEN_ENCRYPTED:-}
+      - MOODLE_SERVICE_TOKEN_KEY=${MOODLE_SERVICE_TOKEN_KEY:-}
+      - MOODLE_SYNC_CRITERIA_KEY=${MOODLE_SYNC_CRITERIA_KEY:-email}
+      - MOODLE_SYNC_CRITERIA_VALUE=${MOODLE_SYNC_CRITERIA_VALUE:-%}
+      - MOODLE_SYNC_DEFAULT_ROLE=${MOODLE_SYNC_DEFAULT_ROLE:-barista}
+      - MOODLE_SYNC_DEFAULT_HOURLY_RATE=${MOODLE_SYNC_DEFAULT_HOURLY_RATE:-0}
+      - MOODLE_SYNC_DEFAULT_COFFEE_SHOP_ID=${MOODLE_SYNC_DEFAULT_COFFEE_SHOP_ID:-}
+      - MOODLE_SERVICE_USER_FIELD_SHORTNAME=${MOODLE_SERVICE_USER_FIELD_SHORTNAME:-isserviceuser}
+      - MOODLE_EMAIL_FALLBACK_DOMAIN=${MOODLE_EMAIL_FALLBACK_DOMAIN:-moodle.local}
+      - MOODLE_BRANCH_FIELD_SHORTNAME=${MOODLE_BRANCH_FIELD_SHORTNAME:-branch}
+      - MOODLE_BRANCH_NULL_VALUE=${MOODLE_BRANCH_NULL_VALUE:-Филиал не указан}
+      - MOODLE_SYNC_NEW_SHOP_ADDRESS=${MOODLE_SYNC_NEW_SHOP_ADDRESS:-Адрес не указан}
+      - MOODLE_SYNC_NEW_SHOP_PHONE=${MOODLE_SYNC_NEW_SHOP_PHONE:-+7 000 000-00-00}
+      - PROFOSMOTR_BASE_URL=${PROFOSMOTR_BASE_URL:-https://lk.profosmotrekb.ru}
+      - PROFOSMOTR_LOGIN=${PROFOSMOTR_LOGIN:-}
+      - PROFOSMOTR_PASSWORD=${PROFOSMOTR_PASSWORD:-}
+      - PROFOSMOTR_ORGANIZATIONS=${PROFOSMOTR_ORGANIZATIONS:-[]}
+      - PROFOSMOTR_SYNC_ENABLED=${PROFOSMOTR_SYNC_ENABLED:-false}
+      - PROFOSMOTR_SYNC_RUN_ON_START=${PROFOSMOTR_SYNC_RUN_ON_START:-false}
+      - PROFOSMOTR_SYNC_INTERVAL_MS=${PROFOSMOTR_SYNC_INTERVAL_MS:-86400000}
+      - PROFOSMOTR_REQUEST_TIMEOUT_MS=${PROFOSMOTR_REQUEST_TIMEOUT_MS:-15000}
+      - MOODLE_TRAINEE_ROLE_ID=${MOODLE_TRAINEE_ROLE_ID:-9}
+      - MOODLE_TRAINEE_COURSE_IDS=${MOODLE_TRAINEE_COURSE_IDS:-14,15,17,30,26,31,18}
+      - MOODLE_TRAINEE_COHORT_ID=${MOODLE_TRAINEE_COHORT_ID:-8}
+      - MOODLE_TRAINEE_LANG=${MOODLE_TRAINEE_LANG:-ru}
+      - MOODLE_TRAINEE_TIMEZONE=${MOODLE_TRAINEE_TIMEZONE:-Asia/Yekaterinburg}
+      - GOOGLE_TRAINEE_SHEET_ENABLED=${GOOGLE_TRAINEE_SHEET_ENABLED:-false}
+      - GOOGLE_TRAINEE_SHEET_WEBAPP_URL=${GOOGLE_TRAINEE_SHEET_WEBAPP_URL:-}
+      - GOOGLE_TRAINEE_SHEET_TIMEOUT_MS=${GOOGLE_TRAINEE_SHEET_TIMEOUT_MS:-8000}
+      - SEED_ADMIN_ON_START=${SEED_ADMIN_ON_START:-false}
+      - SEED_ADMIN_EMAIL=${SEED_ADMIN_EMAIL:-}
+      - SEED_ADMIN_FULL_NAME=${SEED_ADMIN_FULL_NAME:-Администратор Системы}
+      - SEED_ADMIN_PASSWORD_HASH=${SEED_ADMIN_PASSWORD_HASH:-}
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      mongo:
+        condition: service_started
+      mongo-rs-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    networks:
+      - simple-coffee-network
+
+  scheduling-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: npm run dev:scheduling-service
+    ports:
+      - '5003:5003'
+    environment:
+      - NODE_ENV=development
+      - NODE_OPTIONS=${SCHEDULING_SERVICE_NODE_OPTIONS:---max-old-space-size=384}
+      - SCHEDULING_SERVICE_PORT=${SCHEDULING_SERVICE_PORT:-5003}
+      - MONGODB_URI=${MICROSERVICES_MONGODB_URI:-mongodb://admin:password@mongo:27017/simple-coffee?authSource=admin&replicaSet=rs0}
+      - MONGODB_DB_NAME=${SCHEDULING_MONGODB_DB_NAME:-simple-coffee-scheduling}
+      - REDIS_URL=${MICROSERVICES_REDIS_URL:-redis://redis:6379}
+      - JWT_SECRET=${JWT_SECRET:-your-dev-jwt-secret-change-in-production}
+      - PERSONAL_DATA_ENCRYPTION_KEY=${PERSONAL_DATA_ENCRYPTION_KEY:-change-this-very-long-personal-data-key}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-your-dev-refresh-secret-change-in-production}
+      - USE_IDENTITY_SERVICE=${USE_IDENTITY_SERVICE:-true}
+      - USE_IDENTITY_GRPC=${USE_IDENTITY_GRPC:-true}
+      - IDENTITY_SERVICE_URL=http://identity-service:5002
+      - IDENTITY_GRPC_URL=${IDENTITY_GRPC_URL:-identity-service:6002}
+      - SCHEDULING_GRPC_PORT=${SCHEDULING_GRPC_PORT:-6003}
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-internal-dev-token}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - TELEGRAM_VACANCY_BOT_ENABLED=${TELEGRAM_VACANCY_BOT_ENABLED:-false}
+      - TELEGRAM_VACANCY_BOT_TOKEN=${TELEGRAM_VACANCY_BOT_TOKEN:-}
+      - TELEGRAM_VACANCY_CHANNEL_ID=${TELEGRAM_VACANCY_CHANNEL_ID:-}
+      - TELEGRAM_VACANCY_TIMEOUT_MS=${TELEGRAM_VACANCY_TIMEOUT_MS:-8000}
+      - TELEGRAM_VACANCY_PROXY_URL=${TELEGRAM_VACANCY_PROXY_URL:-}
+      - VK_VACANCY_POSTING_ENABLED=${VK_VACANCY_POSTING_ENABLED:-false}
+      - VK_VACANCY_ACCESS_TOKEN=${VK_VACANCY_ACCESS_TOKEN:-}
+      - VK_VACANCY_CHAT_PEER_ID=${VK_VACANCY_CHAT_PEER_ID:-2000000001}
+      - VK_VACANCY_GROUP_ID=${VK_VACANCY_GROUP_ID:-}
+      - VK_VACANCY_DELIVERY_MODE=${VK_VACANCY_DELIVERY_MODE:-chat}
+      - VK_VACANCY_API_VERSION=${VK_VACANCY_API_VERSION:-5.199}
+      - VK_VACANCY_TIMEOUT_MS=${VK_VACANCY_TIMEOUT_MS:-8000}
+      - VK_VACANCY_PROXY_URL=${VK_VACANCY_PROXY_URL:-}
+      - VACANCY_PUBLIC_SYNC_INTERVAL_MS=${VACANCY_PUBLIC_SYNC_INTERVAL_MS:-60000}
+      - VACANCY_TELEGRAM_AUTOCLOSE_INTERVAL_MS=${VACANCY_TELEGRAM_AUTOCLOSE_INTERVAL_MS:-60000}
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      identity-service:
+        condition: service_started
+      mongo:
+        condition: service_started
+      mongo-rs-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    networks:
+      - simple-coffee-network
+
+  stats-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: npm run dev:stats-service
+    ports:
+      - '5004:5004'
+    environment:
+      - NODE_ENV=development
+      - NODE_OPTIONS=${STATS_SERVICE_NODE_OPTIONS:---max-old-space-size=512}
+      - STATS_SERVICE_PORT=${STATS_SERVICE_PORT:-5004}
+      - REDIS_URL=${MICROSERVICES_REDIS_URL:-redis://redis:6379}
+      - JWT_SECRET=${JWT_SECRET:-your-dev-jwt-secret-change-in-production}
+      - PERSONAL_DATA_ENCRYPTION_KEY=${PERSONAL_DATA_ENCRYPTION_KEY:-change-this-very-long-personal-data-key}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-your-dev-refresh-secret-change-in-production}
+      - USE_IDENTITY_SERVICE=${USE_IDENTITY_SERVICE:-true}
+      - USE_IDENTITY_GRPC=${USE_IDENTITY_GRPC:-true}
+      - USE_SCHEDULING_SERVICE=${USE_SCHEDULING_SERVICE:-true}
+      - USE_SCHEDULING_GRPC=${USE_SCHEDULING_GRPC:-true}
+      - IDENTITY_SERVICE_URL=http://identity-service:5002
+      - IDENTITY_GRPC_URL=${IDENTITY_GRPC_URL:-identity-service:6002}
+      - SCHEDULING_SERVICE_URL=http://scheduling-service:5003
+      - SCHEDULING_GRPC_URL=${SCHEDULING_GRPC_URL:-scheduling-service:6003}
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-internal-dev-token}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      - identity-service
+      - scheduling-service
+      - redis
+    networks:
+      - simple-coffee-network
+
+  mongo:
+    build:
+      context: ./docker/mongo
+      dockerfile: Dockerfile
+    ports:
+      - '27017:27017'
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USERNAME:-admin}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD:-password}
+      - MONGO_INITDB_DATABASE=${MONGO_INITDB_DATABASE:-simple-coffee}
+    volumes:
+      - mongodb_data:/data/db
+      - mongo_config:/data/configdb
+      - ./docker/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+    command: >-
+      mongod --auth --replSet rs0 --bind_ip_all --keyFile /data/configdb/mongo-keyfile
+      --wiredTigerCacheSizeGB ${MONGO_WIREDTIGER_CACHE_GB:-0.5}
+      --setParameter diagnosticDataCollectionEnabled=${MONGO_DIAGNOSTIC_DATA_COLLECTION_ENABLED:-false}
+    networks:
+      - simple-coffee-network
+
+  mongo-rs-init:
+    image: mongo:6.0
+    restart: "no"
+    depends_on:
+      mongo:
+        condition: service_started
+    environment:
+      - MONGO_ROOT_USERNAME=${MONGO_ROOT_USERNAME:-admin}
+      - MONGO_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD:-password}
+    entrypoint:
+      - /bin/bash
+      - -lc
+    command:
+      - "until mongosh --host mongo --username $$MONGO_ROOT_USERNAME --password $$MONGO_ROOT_PASSWORD --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 })' >/dev/null 2>&1; do sleep 2; done; mongosh --host mongo --username $$MONGO_ROOT_USERNAME --password $$MONGO_ROOT_PASSWORD --authenticationDatabase admin --eval 'try { rs.status(); } catch (e) { rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"mongo:27017\" }] }); }'"
+    networks:
+      - simple-coffee-network
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - simple-coffee-network
+
+volumes:
+  mongodb_data:
+  mongo_config:
+  redis_data:
+
+networks:
+  simple-coffee-network:
+    driver: bridge

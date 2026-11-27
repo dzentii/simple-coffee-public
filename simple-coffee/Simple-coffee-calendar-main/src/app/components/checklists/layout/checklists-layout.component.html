@@ -1,0 +1,38 @@
+<app-legacy-layout mode="admin">
+  <div class="main-wrapper">
+    <header class="main-header">
+      <div class="header-left">
+        <nav class="header-tabs">
+          @if (isPersonnelTabsMode) {
+            <a
+              routerLink="/staff/personnel"
+              routerLinkActive="tab--active"
+              [routerLinkActiveOptions]="{ exact: true }"
+              class="tab"
+            >
+              Сотрудники
+            </a>
+            <a
+              routerLink="/staff/personnel-dismissed"
+              routerLinkActive="tab--active"
+              [routerLinkActiveOptions]="{ exact: true }"
+              class="tab"
+            >
+              Уволенные
+            </a>
+            <a routerLink="/staff/medical" routerLinkActive="tab--active" class="tab">Медосмотр</a>
+          } @else if (!isVacanciesMode && !isMoodleTraineeCreatorMode) {
+            <a routerLink="/staff/statistics" routerLinkActive="tab--active" class="tab">Статистика</a>
+            @if (showChecklistsTab) {
+              <a routerLink="/staff/forms" routerLinkActive="tab--active" class="tab">Чек-листы</a>
+            }
+          }
+        </nav>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <router-outlet />
+    </main>
+  </div>
+</app-legacy-layout>

@@ -1,0 +1,48 @@
+# Зависимости
+node_modules/
+jspm_packages/
+
+# Логи
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# Переменные окружения
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.node_repl_history
+.env.microservices.production
+.env.production
+.env.*.local
+# Примеры должны быть в репозитории
+!.env.production.example
+!.env.microservices.production.example
+# Runtime данные MongoDB (если запускаешь локально)
+dump/
+data/db/
+tables/*.xlsx
+tables/*.xls
+tables/*.csv
+
+# IDE и системные файлы
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Сборка и временные файлы
+dist/
+build/
+.cache/
+.npm/
+.tmp/
+
+# Локальные служебные артефакты
+simple-coffee-backend@1.0.0
+ts-node

@@ -1,0 +1,161 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      deploy_mode:
+        description: "Deployment mode"
+        required: true
+        default: "microservices"
+        type: choice
+        options:
+          - microservices
+          - monolith
+      deploy_frontend:
+        description: "Deploy frontend together with backend"
+        required: true
+        default: true
+        type: boolean
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy To Production
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    env:
+      DEPLOY_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_mode || 'microservices' }}
+      DEPLOY_FRONTEND: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_frontend || 'true' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Validate required secrets
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_APP_PATH: ${{ secrets.SERVER_APP_PATH }}
+          ENV_MICROSERVICES_PRODUCTION: ${{ secrets.ENV_MICROSERVICES_PRODUCTION }}
+          ENV_MONOLITH_PRODUCTION: ${{ secrets.ENV_MONOLITH_PRODUCTION }}
+        run: |
+          set -euo pipefail
+
+          required=(SERVER_HOST SERVER_USER SERVER_SSH_KEY SERVER_APP_PATH)
+          for var_name in "${required[@]}"; do
+            if [ -z "${!var_name}" ]; then
+              echo "::error::Missing required secret: ${var_name}"
+              exit 1
+            fi
+          done
+
+          if [ "${DEPLOY_MODE}" = "microservices" ] && [ -z "${ENV_MICROSERVICES_PRODUCTION}" ]; then
+            echo "::error::Missing required secret for microservices mode: ENV_MICROSERVICES_PRODUCTION"
+            exit 1
+          fi
+
+          if [ "${DEPLOY_MODE}" = "monolith" ] && [ -z "${ENV_MONOLITH_PRODUCTION}" ]; then
+            echo "::error::Missing required secret for monolith mode: ENV_MONOLITH_PRODUCTION"
+            exit 1
+          fi
+
+      - name: Build frontend image artifact
+        if: env.DEPLOY_FRONTEND == 'true'
+        run: |
+          set -euo pipefail
+          docker build -t simple-coffee-backend-frontend:latest -f Simple-coffee-calendar-main/Dockerfile.prod Simple-coffee-calendar-main
+          docker save simple-coffee-backend-frontend:latest | gzip -1 > frontend-image.tar.gz
+          ls -lh frontend-image.tar.gz
+
+      - name: Prepare target directory on server
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          port: ${{ secrets.SERVER_PORT != '' && secrets.SERVER_PORT || '22' }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            mkdir -p "${{ secrets.SERVER_APP_PATH }}"
+
+      - name: Upload project files to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          port: ${{ secrets.SERVER_PORT != '' && secrets.SERVER_PORT || '22' }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: "simple-coffee-backend,Simple-coffee-calendar-main,.gitignore"
+          target: ${{ secrets.SERVER_APP_PATH }}
+          overwrite: true
+
+      - name: Upload frontend image archive to server
+        if: env.DEPLOY_FRONTEND == 'true'
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          port: ${{ secrets.SERVER_PORT != '' && secrets.SERVER_PORT || '22' }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: "frontend-image.tar.gz"
+          target: ${{ secrets.SERVER_APP_PATH }}
+          overwrite: true
+
+      - name: Run deploy script on server
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          port: ${{ secrets.SERVER_PORT != '' && secrets.SERVER_PORT || '22' }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          command_timeout: 40m
+          script: |
+            set -euo pipefail
+
+            APP_PATH="${{ secrets.SERVER_APP_PATH }}"
+            MODE="${{ env.DEPLOY_MODE }}"
+            WITH_FRONTEND="${{ env.DEPLOY_FRONTEND }}"
+
+            cd "${APP_PATH}/simple-coffee-backend"
+            chmod +x deploy.sh rollback.sh
+
+            if [ "${MODE}" = "microservices" ]; then
+              cat > .env.microservices.production <<'EOF'
+            ${{ secrets.ENV_MICROSERVICES_PRODUCTION }}
+            EOF
+              chmod 600 .env.microservices.production
+            else
+              cat > .env.production <<'EOF'
+            ${{ secrets.ENV_MONOLITH_PRODUCTION }}
+            EOF
+              chmod 600 .env.production
+            fi
+
+            if [ "${WITH_FRONTEND}" = "true" ]; then
+              ./deploy.sh --mode "${MODE}" --no-logs
+            else
+              ./deploy.sh --mode "${MODE}" --skip-frontend --no-logs
+            fi
+
+            if [ "${MODE}" = "microservices" ]; then
+              docker compose --env-file .env.microservices.production -f docker-compose.microservices.prod.yml ps
+            else
+              docker compose --env-file .env.production -f docker-compose.monolith.prod.yml ps
+            fi

@@ -1,0 +1,48 @@
+<div class="legacy-layout">
+  <aside class="sidebar">
+    <div class="sidebar__user">
+      <div class="user-avatar">{{ userInitials() }}</div>
+      <div class="user-info">
+        <span class="user-role">{{ sidebarTitle }}</span>
+        <span class="user-name">{{ currentUser()?.fullName || 'Пользователь' }}</span>
+      </div>
+    </div>
+
+    <nav class="sidebar__nav">
+      @for (item of navItems(); track item.id) {
+        @if (item.externalUrl) {
+          <a
+            class="nav-item"
+            [href]="item.externalUrl"
+            [attr.target]="item.openInNewTab ? '_blank' : null"
+            [attr.rel]="item.openInNewTab ? 'noopener noreferrer' : null"
+          >
+            <tui-icon [icon]="item.icon" class="nav-item__icon" />
+            <span class="nav-item__label">{{ item.label }}</span>
+          </a>
+        } @else {
+          <a
+            class="nav-item"
+            [routerLink]="item.route"
+            routerLinkActive="nav-item--active"
+            [routerLinkActiveOptions]="{ exact: item.exact ?? true }"
+          >
+            <tui-icon [icon]="item.icon" class="nav-item__icon" />
+            <span class="nav-item__label">{{ item.label }}</span>
+          </a>
+        }
+      }
+    </nav>
+
+    <div class="sidebar__bottom">
+      <button type="button" class="nav-item nav-item--logout" (click)="logout()">
+        <tui-icon icon="@tui.log-out" class="nav-item__icon" />
+        <span class="nav-item__label">Выйти</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="layout-content">
+    <ng-content />
+  </div>
+</div>

@@ -1,0 +1,64 @@
+# Workspace local artifacts
+.codex
+
+# Env files (keep templates)
+**/.env
+**/.env.*
+!**/.env*.example
+
+# Dependencies and build outputs
+**/node_modules/
+**/dist/
+**/build/
+**/out-tsc/
+**/.angular/cache/
+
+# IDE/system
+**/.DS_Store
+**/Thumbs.db
+**/.idea/
+
+# Logs and temp
+**/*.log
+**/*.tmp
+**/*.swp
+
+# Local assistant and deployment state
+.claude/
+.agents/
+.aws/
+**/.deploy/
+**/coverage/
+**/*.tsbuildinfo
+
+# Private keys, credentials and personal-data imports/exports
+**/mongo-keyfile
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/credentials*.json
+**/*service-account*.json
+**/tokens.json
+github_actions_deploy_key*
+**/tables/
+**/uploads/
+**/exports/
+**/backups/
+**/dump/
+**/dumps/
+**/*.xlsx
+**/*.xls
+**/*.csv
+**/*.tsv
+**/*.sql
+**/*.bson
+**/*.archive
+**/*.zip
+**/*.tar
+**/*.tar.gz
+**/*.tgz
+
+# Python helper cache
+**/__pycache__/
+**/*.pyc

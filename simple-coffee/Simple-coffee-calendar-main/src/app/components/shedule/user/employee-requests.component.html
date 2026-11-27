@@ -1,0 +1,233 @@
+<app-legacy-layout mode="barista">
+
+  
+
+  <!-- Основной контент -->
+  <div *ngIf="!isLoading" class="content">
+
+    <!-- Заголовок -->
+  <div class="header">
+    <div class="title-section">
+      <h1>Запросы – {{ currentUser?.fullName }}</h1>
+      <p class="subtitle">Корректировка графика бариста</p>
+    </div>
+    <div class="header-buttons">
+      <button class="btn-debug" (click)="debugAPI()" title="Отладка API">
+        🔍 Debug
+      </button>
+      <button class="btn-new-request" (click)="openNewRequestModal()">
+        Новый запрос
+      </button>
+    </div>
+  </div>
+
+  <!-- Сообщение об ошибке -->
+  <div *ngIf="errorMessage && !showNewRequestModal" class="error-message">
+    {{ errorMessage }}
+  </div>
+
+  <!-- Индикатор загрузки -->
+  <div *ngIf="isLoading" class="loading-spinner">
+    Загрузка запросов...
+  </div>
+    <!-- Активные запросы -->
+    <section class="requests-section">
+      <h2 class="section-title">Активные запросы – {{ getActiveRequestsCount() }}</h2>
+      
+      <div *ngIf="activeRequests.length === 0" class="empty-state">
+        У вас нет активных запросов
+      </div>
+
+      <div class="requests-list">
+        <div *ngFor="let request of activeRequests" class="request-card">
+          <div class="request-header">
+            <span class="employee-name">{{ request.employeeName }}</span>
+            <span class="request-type">{{ request.typeLabel }}</span>
+          </div>
+          
+          <div class="request-date">{{ request.dateFormatted }}</div>
+          
+          <div *ngIf="request.swapWithName" class="swap-info">
+            Замена с: {{ request.swapWithName }}
+          </div>
+          
+          <div *ngIf="request.comment" class="request-comment">
+            <span class="comment-icon">💬</span>
+            {{ request.comment }}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- История запросов -->
+    <section class="requests-section history-section">
+      <h2 class="section-title">История запросов</h2>
+      
+      <div *ngIf="requestHistory.length === 0" class="empty-state">
+        История запросов пуста
+      </div>
+
+      <div class="requests-list">
+        <div *ngFor="let request of requestHistory" class="request-card history-card">
+          <div class="request-header">
+            <span class="employee-name">{{ request.employeeName }}</span>
+            <span class="request-type" [class]="request.statusClass">{{ request.typeLabel }}</span>
+            <span class="request-status" [class]="request.statusClass">{{ request.statusLabel }}</span>
+          </div>
+          
+          <div class="request-date">{{ request.dateFormatted }}</div>
+          
+          <div *ngIf="request.comment" class="request-comment">
+            <span class="comment-icon">💬</span>
+            {{ request.comment }}
+          </div>
+
+          <div *ngIf="request.managerResponse" class="manager-response">
+            <div class="response-label">Ответ управляющего:</div>
+            <div class="response-text">{{ request.managerResponse }}</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Модальное окно создания запроса -->
+  <div *ngIf="showNewRequestModal" class="modal-overlay" appBackdropCloseGuard (click)="closeModal()">
+    <div class="modal-content" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Новый запрос</h2>
+        <button class="btn-close" (click)="closeModal()">×</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Тип запроса -->
+        <div class="form-group">
+          <label>Тип запроса</label>
+          <select [(ngModel)]="newRequest.type" (ngModelChange)="onRequestTypeChange()" class="form-control">
+            <option value="">–</option>
+            <option value="work">Смена</option>
+            <option value="swap">Замена смены</option>
+          </select>
+        </div>
+
+        <!-- Выбор даты -->
+        <div class="form-group">
+          <label>Выбор даты</label>
+          
+          <div class="calendar">
+            <div class="calendar-header">
+              <button type="button" class="btn-nav" (click)="previousMonth()">‹</button>
+              <span class="month-year">{{ getMonthYearDisplay() }}</span>
+              <button type="button" class="btn-nav" (click)="nextMonth()">›</button>
+            </div>
+
+            <div class="calendar-weekdays">
+              <div class="weekday">Пн</div>
+              <div class="weekday">Вт</div>
+              <div class="weekday">Ср</div>
+              <div class="weekday">Чт</div>
+              <div class="weekday">Пт</div>
+              <div class="weekday">Сб</div>
+              <div class="weekday">Вс</div>
+            </div>
+
+            <div class="calendar-days">
+              <div 
+                *ngFor="let day of calendarDays"
+                class="calendar-day"
+                [class.other-month]="!day.isCurrentMonth"
+                [class.selected]="day.isSelected"
+                (click)="selectDate(day)"
+              >
+                {{ day.dayNumber }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="newRequest.type === 'swap'" class="form-group">
+          <label>Смена для замены</label>
+          <select
+            [(ngModel)]="newRequest.shiftId"
+            (ngModelChange)="onSwapShiftSelected()"
+            class="form-control"
+          >
+            <option [ngValue]="undefined">Выберите смену</option>
+            <option *ngFor="let shift of availableSwapShifts" [value]="shift.id">
+              {{ shift.label }}
+            </option>
+          </select>
+          <div *ngIf="newRequest.date && availableSwapShifts.length === 0" class="field-hint field-hint_warning">
+            На выбранную дату нет ваших смен для замены.
+          </div>
+          <div *ngIf="getSelectedSwapShift() as selectedShift" class="field-hint">
+            Доступный диапазон времени: {{ selectedShift.startTime }} - {{ selectedShift.endTime }}
+          </div>
+        </div>
+
+        <!-- Время (только для работы и замены) -->
+        <div *ngIf="shouldShowTimeFields()" class="time-fields">
+          <div class="form-group">
+            <label>{{ newRequest.type === 'swap' ? 'Начало в пределах смены' : 'Начало смены' }}</label>
+            <input 
+              type="time" 
+              [(ngModel)]="newRequest.startTime" 
+              class="form-control"
+            />
+          </div>
+
+          <div class="form-group">
+            <label>{{ newRequest.type === 'swap' ? 'Конец в пределах смены' : 'Конец смены' }}</label>
+            <input 
+              type="time" 
+              [(ngModel)]="newRequest.endTime" 
+              class="form-control"
+            />
+          </div>
+        </div>
+
+        <!-- Комментарий -->
+        <div class="form-group">
+          <label>Причина или комментарий</label>
+          <textarea 
+            [(ngModel)]="newRequest.comment" 
+            class="form-control"
+            placeholder="Нужно к врачу"
+            rows="3"
+          ></textarea>
+        </div>
+
+        <!-- Сообщение об ошибке в модальном окне -->
+        <div *ngIf="errorMessage" class="modal-error">
+          {{ errorMessage }}
+        </div>
+
+        <!-- Информационное сообщение -->
+        <div class="info-message">
+          <span class="info-icon">ℹ️</span>
+          Ваш запрос будет отправлен управляющему кофейни.
+          Вы получите уведомление о решении в течение 24 часов.
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button 
+          type="button" 
+          class="btn-secondary" 
+          (click)="closeModal()"
+          [disabled]="isSubmitting"
+        >
+          Отменить
+        </button>
+        <button 
+          type="button" 
+          class="btn-primary" 
+          (click)="submitRequest()"
+          [disabled]="isSubmitting"
+        >
+          {{ isSubmitting ? 'Отправка...' : 'Отправить запрос' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</app-legacy-layout>

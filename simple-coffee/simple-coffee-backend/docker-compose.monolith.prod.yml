@@ -1,0 +1,140 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    command: npm run start:monolith
+    ports:
+      - '${APP_PORT:-5000}:5000'
+    environment:
+      NODE_ENV: production
+      SEED_ADMIN_ON_START: ${SEED_ADMIN_ON_START:-false}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_FULL_NAME: ${SEED_ADMIN_FULL_NAME:-}
+      SEED_ADMIN_PASSWORD_HASH: ${SEED_ADMIN_PASSWORD_HASH:-}
+      NODE_OPTIONS: ${MONOLITH_NODE_OPTIONS:---max-old-space-size=640}
+      PORT: 5000
+      CLIENT_URL: ${CLIENT_URL:-http://localhost}
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI in env file}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in env file}
+      PERSONAL_DATA_ENCRYPTION_KEY: ${PERSONAL_DATA_ENCRYPTION_KEY:?Set PERSONAL_DATA_ENCRYPTION_KEY in env file}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in env file}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      PROFOSMOTR_BASE_URL: ${PROFOSMOTR_BASE_URL:-https://lk.profosmotrekb.ru}
+      PROFOSMOTR_LOGIN: ${PROFOSMOTR_LOGIN:-}
+      PROFOSMOTR_PASSWORD: ${PROFOSMOTR_PASSWORD:-}
+      PROFOSMOTR_ORGANIZATIONS: ${PROFOSMOTR_ORGANIZATIONS:-[]}
+      PROFOSMOTR_SYNC_ENABLED: ${PROFOSMOTR_SYNC_ENABLED:-false}
+      PROFOSMOTR_SYNC_RUN_ON_START: ${PROFOSMOTR_SYNC_RUN_ON_START:-false}
+      PROFOSMOTR_SYNC_INTERVAL_MS: ${PROFOSMOTR_SYNC_INTERVAL_MS:-86400000}
+      PROFOSMOTR_REQUEST_TIMEOUT_MS: ${PROFOSMOTR_REQUEST_TIMEOUT_MS:-15000}
+      TELEGRAM_VACANCY_BOT_ENABLED: ${TELEGRAM_VACANCY_BOT_ENABLED:-false}
+      TELEGRAM_VACANCY_BOT_TOKEN: ${TELEGRAM_VACANCY_BOT_TOKEN:-}
+      TELEGRAM_VACANCY_CHANNEL_ID: ${TELEGRAM_VACANCY_CHANNEL_ID:-}
+      TELEGRAM_VACANCY_TIMEOUT_MS: ${TELEGRAM_VACANCY_TIMEOUT_MS:-8000}
+      TELEGRAM_VACANCY_PROXY_URL: ${TELEGRAM_VACANCY_PROXY_URL:-}
+      VK_VACANCY_POSTING_ENABLED: ${VK_VACANCY_POSTING_ENABLED:-false}
+      VK_VACANCY_ACCESS_TOKEN: ${VK_VACANCY_ACCESS_TOKEN:-}
+      VK_VACANCY_CHAT_PEER_ID: ${VK_VACANCY_CHAT_PEER_ID:-2000000001}
+      VK_VACANCY_GROUP_ID: ${VK_VACANCY_GROUP_ID:-}
+      VK_VACANCY_DELIVERY_MODE: ${VK_VACANCY_DELIVERY_MODE:-chat}
+      VK_VACANCY_API_VERSION: ${VK_VACANCY_API_VERSION:-5.199}
+      VK_VACANCY_TIMEOUT_MS: ${VK_VACANCY_TIMEOUT_MS:-8000}
+      VK_VACANCY_PROXY_URL: ${VK_VACANCY_PROXY_URL:-}
+      VACANCY_PUBLIC_SYNC_INTERVAL_MS: ${VACANCY_PUBLIC_SYNC_INTERVAL_MS:-60000}
+      VACANCY_TELEGRAM_AUTOCLOSE_INTERVAL_MS: ${VACANCY_TELEGRAM_AUTOCLOSE_INTERVAL_MS:-60000}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      mongo-rs-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:5000/health >/dev/null || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    restart: unless-stopped
+    init: true
+    mem_limit: ${SERVICE_MEMORY_LIMIT:-1g}
+    networks:
+      - simple-coffee-network
+
+  mongo:
+    build:
+      context: ./docker/mongo
+      dockerfile: Dockerfile
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in env file}
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE:-simple-coffee}
+    volumes:
+      - mongodb_data:/data/db
+      - mongo_config:/data/configdb
+      - ./docker/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+    command: >-
+      mongod --auth --replSet rs0 --bind_ip_all --keyFile /data/configdb/mongo-keyfile
+      --wiredTigerCacheSizeGB ${MONGO_WIREDTIGER_CACHE_GB:-0.5}
+      --setParameter diagnosticDataCollectionEnabled=${MONGO_DIAGNOSTIC_DATA_COLLECTION_ENABLED:-false}
+    mem_limit: ${SERVICE_MEMORY_LIMIT:-1g}
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'mongosh --quiet --host localhost --username $$MONGO_INITDB_ROOT_USERNAME --password $$MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --eval "db.adminCommand({ ping: 1 }).ok" | grep 1 >/dev/null'
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - simple-coffee-network
+
+  mongo-rs-init:
+    image: mongo:6.0
+    restart: 'no'
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGO_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-admin}
+      MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in env file}
+    entrypoint:
+      - /bin/bash
+      - -lc
+    command:
+      - "until mongosh --host mongo --username $$MONGO_ROOT_USERNAME --password $$MONGO_ROOT_PASSWORD --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 })' >/dev/null 2>&1; do sleep 2; done; mongosh --host mongo --username $$MONGO_ROOT_USERNAME --password $$MONGO_ROOT_PASSWORD --authenticationDatabase admin --eval 'try { rs.status(); } catch (e) { rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"mongo:27017\" }] }); }'"
+    mem_limit: ${SERVICE_MEMORY_LIMIT:-1g}
+    networks:
+      - simple-coffee-network
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    mem_limit: ${SERVICE_MEMORY_LIMIT:-1g}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - simple-coffee-network
+
+volumes:
+  mongodb_data:
+  mongo_config:
+  redis_data:
+
+networks:
+  simple-coffee-network:
+    driver: bridge

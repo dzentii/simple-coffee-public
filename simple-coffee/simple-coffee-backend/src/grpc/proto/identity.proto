@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package simplecoffee.identity.v1;
+
+service IdentityInternalService {
+  rpc Authenticate(AuthenticateRequest) returns (IdentityUserResponse);
+  rpc GetUserById(GetUserByIdRequest) returns (IdentityUserResponse);
+  rpc CountActiveBaristas(CountActiveBaristasRequest) returns (CountActiveBaristasResponse);
+}
+
+message AuthenticateRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message GetUserByIdRequest {
+  string user_id = 1;
+}
+
+message CountActiveBaristasRequest {
+  string coffee_shop_id = 1;
+}
+
+message IdentityUser {
+  string id = 1;
+  string email = 2;
+  string full_name = 3;
+  string role = 4;
+  string coffee_shop_id = 5;
+  double hourly_rate = 6;
+  bool is_active = 7;
+  string created_at = 8;
+  string updated_at = 9;
+  string last_name = 10;
+  string first_name = 11;
+  string patronymic = 12;
+}
+
+message IdentityUserResponse {
+  IdentityUser user = 1;
+}
+
+message CountActiveBaristasResponse {
+  int32 count = 1;
+}

@@ -1,0 +1,113 @@
+<div class="trainee-page">
+  <section class="hero">
+    <div class="hero__content">
+      <h1>Создание пользователя sc-learn</h1>
+      <p>
+        Заполните данные сотрудника, выберите кофейню и сразу получите логин и пароль для передачи сотруднику.
+      </p>
+      @if (currentUser) {
+        <p class="hero__meta-line">
+          Роль: {{ currentRoleLabel }} · Кофейня: {{ currentCoffeeShopLabel }}
+        </p>
+      }
+    </div>
+  </section>
+
+  <section class="steps" aria-label="Инструкция">
+    <ol>
+      <li>
+        <b>Заполните данные</b>
+        <span>Введите фамилию, имя, отчество, почту и телефон сотрудника.</span>
+      </li>
+      <li>
+        <b>Выберите кофейню</b>
+        <span>Админ выбирает вручную, управляющий создаёт только для своей точки.</span>
+      </li>
+      <li>
+        <b>Передайте доступ</b>
+        <span>После создания появятся логин и пароль сотрудника.</span>
+      </li>
+    </ol>
+  </section>
+
+  @if (pageMessage) {
+    <div class="banner banner--{{ messageKind }}">{{ pageMessage }}</div>
+  }
+
+  @if (accessDenied) {
+      <section class="panel panel--denied">
+        <h2>Доступ закрыт</h2>
+        <p>Эта страница доступна только администратору и управляющему.</p>
+        <div class="actions">
+          <button type="button" class="btn-secondary" routerLink="/staff/personnel">Вернуться к персоналу</button>
+        </div>
+      </section>
+  } @else {
+    <section class="panel">
+      <form [formGroup]="form" (ngSubmit)="submit()" class="creator-form">
+        <div class="grid">
+          <label class="field">
+            <span>Фамилия</span>
+            <input type="text" formControlName="lastName" placeholder="Иванов" />
+          </label>
+
+          <label class="field">
+            <span>Имя</span>
+            <input type="text" formControlName="firstName" placeholder="Иван" />
+          </label>
+
+          <label class="field">
+            <span>Отчество</span>
+            <input type="text" formControlName="patronymic" placeholder="Иванович" />
+          </label>
+
+          <label class="field">
+            <span>Email</span>
+            <input type="email" formControlName="email" placeholder="user@example.com" />
+          </label>
+
+          <label class="field">
+            <span>Телефон</span>
+            <input type="tel" formControlName="phone" placeholder="80000000000" />
+          </label>
+
+          @if (canChooseCoffeeShop) {
+            <label class="field field--full">
+              <span>Кофейня</span>
+              <select formControlName="coffeeShopId" [disabled]="loadingCoffeeShops">
+                <option value="" disabled>Выберите кофейню</option>
+                @for (shop of coffeeShops; track shop.id) {
+                  <option [value]="shop.id">{{ coffeeShopLabel(shop) }}</option>
+                }
+              </select>
+            </label>
+          } @else {
+            <div class="field field--full field--locked">
+              <span>Кофейня управляющего</span>
+              <div class="locked-value">{{ currentCoffeeShopLabel }}</div>
+            </div>
+          }
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn-primary" [disabled]="creating || loadingCoffeeShops">
+            @if (creating) {
+              Создаём...
+            } @else {
+              Создать пользователя
+            }
+          </button>
+          <button type="button" class="btn-secondary" (click)="resetForm()" [disabled]="creating">Очистить</button>
+        </div>
+      </form>
+
+      @if (resultLines.length > 0) {
+        <div class="result">
+          @for (line of resultLines; track line) {
+            <div>{{ line }}</div>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>

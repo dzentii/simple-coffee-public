@@ -1,0 +1,31 @@
+<ng-container *ngIf="state as dialog">
+  <div class="site-dialog-backdrop" (click)="onBackdropClick($event)">
+    <section class="site-dialog" role="dialog" aria-modal="true" [attr.aria-label]="dialog.title">
+      <h3 class="site-dialog__title">{{ dialog.title }}</h3>
+      <p class="site-dialog__message">{{ dialog.message }}</p>
+
+      <div class="site-dialog__prompt" *ngIf="dialog.type === 'prompt'">
+        <input
+          type="text"
+          [placeholder]="dialog.placeholder"
+          [ngModel]="promptValue"
+          (ngModelChange)="syncPromptValue($event)"
+        />
+      </div>
+
+      <div class="site-dialog__actions">
+        <button
+          type="button"
+          class="site-dialog__btn site-dialog__btn_secondary"
+          *ngIf="dialog.type !== 'alert'"
+          (click)="onCancel()"
+        >
+          {{ dialog.cancelText }}
+        </button>
+        <button type="button" class="site-dialog__btn site-dialog__btn_primary" (click)="onConfirm()">
+          {{ dialog.confirmText }}
+        </button>
+      </div>
+    </section>
+  </div>
+</ng-container>

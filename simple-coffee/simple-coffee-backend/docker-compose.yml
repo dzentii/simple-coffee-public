@@ -1,0 +1,137 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=development
+      - SEED_ADMIN_ON_START=${SEED_ADMIN_ON_START:-false}
+      - SEED_ADMIN_EMAIL=${SEED_ADMIN_EMAIL:-}
+      - SEED_ADMIN_FULL_NAME=${SEED_ADMIN_FULL_NAME:-}
+      - SEED_ADMIN_PASSWORD_HASH=${SEED_ADMIN_PASSWORD_HASH:-}
+      - MONGODB_URI=mongodb://admin:password@mongo:27017/simple-coffee?authSource=admin&replicaSet=rs0
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET=your-dev-jwt-secret-change-in-production
+      - PERSONAL_DATA_ENCRYPTION_KEY=${PERSONAL_DATA_ENCRYPTION_KEY:-change-this-very-long-personal-data-key}
+      - JWT_REFRESH_SECRET=your-dev-refresh-secret-change-in-production
+      - PROFOSMOTR_BASE_URL=${PROFOSMOTR_BASE_URL:-https://lk.profosmotrekb.ru}
+      - PROFOSMOTR_LOGIN=${PROFOSMOTR_LOGIN:-}
+      - PROFOSMOTR_PASSWORD=${PROFOSMOTR_PASSWORD:-}
+      - PROFOSMOTR_ORGANIZATIONS=${PROFOSMOTR_ORGANIZATIONS:-[]}
+      - PROFOSMOTR_SYNC_ENABLED=${PROFOSMOTR_SYNC_ENABLED:-false}
+      - PROFOSMOTR_SYNC_RUN_ON_START=${PROFOSMOTR_SYNC_RUN_ON_START:-false}
+      - PROFOSMOTR_SYNC_INTERVAL_MS=${PROFOSMOTR_SYNC_INTERVAL_MS:-86400000}
+      - PROFOSMOTR_REQUEST_TIMEOUT_MS=${PROFOSMOTR_REQUEST_TIMEOUT_MS:-15000}
+      - TELEGRAM_VACANCY_BOT_ENABLED=${TELEGRAM_VACANCY_BOT_ENABLED:-false}
+      - TELEGRAM_VACANCY_BOT_TOKEN=${TELEGRAM_VACANCY_BOT_TOKEN:-}
+      - TELEGRAM_VACANCY_CHANNEL_ID=${TELEGRAM_VACANCY_CHANNEL_ID:-}
+      - TELEGRAM_VACANCY_TIMEOUT_MS=${TELEGRAM_VACANCY_TIMEOUT_MS:-8000}
+      - TELEGRAM_VACANCY_PROXY_URL=${TELEGRAM_VACANCY_PROXY_URL:-}
+      - VK_VACANCY_POSTING_ENABLED=${VK_VACANCY_POSTING_ENABLED:-false}
+      - VK_VACANCY_ACCESS_TOKEN=${VK_VACANCY_ACCESS_TOKEN:-}
+      - VK_VACANCY_CHAT_PEER_ID=${VK_VACANCY_CHAT_PEER_ID:-2000000001}
+      - VK_VACANCY_GROUP_ID=${VK_VACANCY_GROUP_ID:-}
+      - VK_VACANCY_DELIVERY_MODE=${VK_VACANCY_DELIVERY_MODE:-chat}
+      - VK_VACANCY_API_VERSION=${VK_VACANCY_API_VERSION:-5.199}
+      - VK_VACANCY_TIMEOUT_MS=${VK_VACANCY_TIMEOUT_MS:-8000}
+      - VK_VACANCY_PROXY_URL=${VK_VACANCY_PROXY_URL:-}
+      - VACANCY_PUBLIC_SYNC_INTERVAL_MS=${VACANCY_PUBLIC_SYNC_INTERVAL_MS:-60000}
+      - VACANCY_TELEGRAM_AUTOCLOSE_INTERVAL_MS=${VACANCY_TELEGRAM_AUTOCLOSE_INTERVAL_MS:-60000}
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      mongo:
+        condition: service_started
+      mongo-rs-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    command: npm run dev
+    networks:
+      - simple-coffee-network
+
+  mongo:
+    build:
+      context: ./docker/mongo
+      dockerfile: Dockerfile
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=admin
+      - MONGO_INITDB_ROOT_PASSWORD=password
+      - MONGO_INITDB_DATABASE=simple-coffee
+    volumes:
+      - mongodb_data:/data/db
+      - mongo_config:/data/configdb
+      - ./docker/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+    command: mongod --auth --replSet rs0 --bind_ip_all --keyFile /data/configdb/mongo-keyfile
+    networks:
+      - simple-coffee-network
+
+  mongo-rs-init:
+    image: mongo:6.0
+    restart: "no"
+    depends_on:
+      - mongo
+    entrypoint:
+      - /bin/bash
+      - -lc
+    command:
+      - "until mongosh --host mongo --username admin --password password --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 })' >/dev/null 2>&1; do sleep 2; done; mongosh --host mongo --username admin --password password --authenticationDatabase admin --eval 'try { rs.status(); } catch (e) { rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"mongo:27017\" }] }); }'"
+    networks:
+      - simple-coffee-network
+
+
+
+  mongo-express:
+    image: mongo-express:latest
+    restart: always
+    ports:
+      - "8082:8081"
+    environment:
+      - ME_CONFIG_MONGODB_URL=mongodb://admin:password@mongo:27017/?authSource=admin&replicaSet=rs0
+      - ME_CONFIG_BASICAUTH=true
+      - ME_CONFIG_BASICAUTH_USERNAME=admin
+      - ME_CONFIG_BASICAUTH_PASSWORD=mpass123
+
+    depends_on:
+      - mongo
+      - mongo-rs-init
+
+    networks:
+      - simple-coffee-network
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - simple-coffee-network
+
+  # Redis Commander для визуализации
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+    networks:
+      - simple-coffee-network
+
+volumes:
+  mongodb_data:
+  mongo_config:
+  redis_data:
+
+networks:
+  simple-coffee-network:
+    driver: bridge
+

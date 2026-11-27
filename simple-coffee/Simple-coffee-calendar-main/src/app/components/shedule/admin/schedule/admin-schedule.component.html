@@ -1,0 +1,569 @@
+<app-legacy-layout mode="admin">
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Loading State -->
+    <div *ngIf="isLoading" class="loading-overlay">
+      <div class="spinner"></div>
+      <p>Загрузка данных...</p>
+    </div>
+
+    <!-- Error Message -->
+    <div *ngIf="errorMessage" class="error-banner">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="15" y1="9" x2="9" y2="15"/>
+        <line x1="9" y1="9" x2="15" y2="15"/>
+      </svg>
+      {{ errorMessage }}
+    </div>
+
+    <div
+      *ngIf="attendanceFeedback"
+      class="attendance-banner"
+      [class.attendance-banner_success]="attendanceFeedbackType === 'success'"
+      [class.attendance-banner_error]="attendanceFeedbackType === 'error'"
+    >
+      <svg *ngIf="attendanceFeedbackType === 'error'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="15" y1="9" x2="9" y2="15"/>
+        <line x1="9" y1="9" x2="15" y2="15"/>
+      </svg>
+      <svg *ngIf="attendanceFeedbackType === 'success'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M20 6L9 17l-5-5"/>
+      </svg>
+      <span class="attendance-banner-text">{{ attendanceFeedback }}</span>
+      <button
+        class="attendance-banner-close"
+        type="button"
+        (click)="dismissAttendanceFeedback()"
+        title="Закрыть"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Header -->
+    <header class="header">
+      <div>
+        <h1>Расписание – Администратор</h1>
+        <p class="subtitle">Управление расписанием кофеен</p>
+      </div>
+    </header>
+
+    <!-- Тест: способ заполнения времени смены -->
+    <div class="time-mode-toggle">
+      <span class="time-mode-toggle-label">Способ заполнения времени (тест):</span>
+      <button
+        type="button"
+        class="time-mode-btn"
+        [class.active]="timeEntryMode === 'manual'"
+        (click)="setTimeEntryMode('manual')"
+      >
+        Ввод вручную
+      </button>
+      <button
+        type="button"
+        class="time-mode-btn"
+        [class.active]="timeEntryMode === 'dropdown'"
+        (click)="setTimeEntryMode('dropdown')"
+      >
+        Выпадающий список
+      </button>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters">
+      <div class="counter">Всего сотрудников – {{ employeesForSelectedCoffeeShop.length }}</div>
+
+      <div class="filter-group" *ngIf="canShowCoffeeFilter">
+        <button class="filter-chip" type="button" [tuiDropdown]="coffeeMenu" [(tuiDropdownOpen)]="showCoffeeFilter">
+            <span class="filter-icon">📍</span>
+            {{ getSelectedCoffeeShopName() }}
+            <tui-icon icon="@tui.chevron-down" />
+        </button>
+      </div>
+
+      <div class="filter-group">
+        <button class="filter-chip" type="button" [tuiDropdown]="typeMenu" [(tuiDropdownOpen)]="showTypeFilter">
+          <span>{{ shiftTypeChipLabel() }}</span>
+          <span class="chip-count" *ngIf="selectedShiftTypeCount() > 0">{{ selectedShiftTypeCount() }}</span>
+          <tui-icon icon="@tui.chevron-down" />
+        </button>
+      </div>
+
+      <div class="filter-group">
+        <button class="filter-chip" type="button" [tuiDropdown]="employeeMenu" [(tuiDropdownOpen)]="showEmployeeFilter">
+          <span>{{ employeeChipLabel() }}</span>
+          <span class="chip-count" *ngIf="selectedEmployeeCount() > 0">{{ selectedEmployeeCount() }}</span>
+          <tui-icon icon="@tui.chevron-down" />
+        </button>
+      </div>
+
+      <button class="export-btn" (click)="exportSchedule()" [disabled]="isLoading">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        {{ isLoading ? 'Экспорт...' : 'Экспорт расписания' }}
+      </button>
+    </div>
+
+    <ng-template #coffeeMenu>
+      <div class="dropdown-card" (click)="$event.stopPropagation()">
+        <div class="dropdown-head">
+          <span>Все кофейни</span>
+        </div>
+        <div class="dropdown-list">
+          <label class="dropdown-row">
+            <input type="radio" name="coffeeShopFilter" [checked]="selectedCoffeeShop === 'all'" (change)="selectCoffeeShop('all')" />
+            <span>Все кофейни</span>
+          </label>
+          <label class="dropdown-row" *ngFor="let shop of coffeeShops">
+            <input type="radio" name="coffeeShopFilter" [checked]="selectedCoffeeShop === shop.id" (change)="selectCoffeeShop(shop.id)" />
+            <span>{{ shop.name }}</span>
+          </label>
+        </div>
+      </div>
+    </ng-template>
+
+    <ng-template #typeMenu>
+      <div class="dropdown-card" (click)="$event.stopPropagation()">
+        <div class="dropdown-head">
+          <span>Тип занятости</span>
+          <button type="button" (click)="selectAllShiftTypes()">Выбрать все</button>
+        </div>
+        <div class="dropdown-list">
+          <label class="dropdown-row" *ngFor="let option of shiftTypeOptions">
+            <input type="checkbox" [checked]="isShiftTypeSelected(option.key)" (change)="toggleShiftType(option.key)" />
+            <span>{{ option.label }}</span>
+          </label>
+        </div>
+        <div class="dropdown-head dropdown-head--bottom">
+          <button type="button" (click)="clearShiftTypes()">Отменить выбор</button>
+        </div>
+      </div>
+    </ng-template>
+
+    <ng-template #employeeMenu>
+      <div class="dropdown-card" (click)="$event.stopPropagation()">
+        <div class="dropdown-head">
+          <span>Все сотрудники</span>
+          <button type="button" (click)="selectAllEmployees()">Выбрать все</button>
+        </div>
+        <div class="dropdown-list">
+          <label class="dropdown-row" *ngFor="let emp of employeesForSelectedCoffeeShop">
+            <input type="checkbox" [checked]="isEmployeeSelected(emp.id)" (change)="toggleEmployee(emp.id)" />
+            <span>{{ emp.name }}</span>
+          </label>
+        </div>
+        <div class="dropdown-head dropdown-head--bottom">
+          <button type="button" (click)="clearEmployees()">Отменить выбор</button>
+        </div>
+      </div>
+    </ng-template>
+
+    <!-- Calendar Navigation -->
+    <div class="calendar-nav">
+      <button class="nav-btn" (click)="previousMonth()">‹</button>
+      <span class="date-range">{{ monthYearDisplay }}</span>
+      <button class="nav-btn" (click)="nextMonth()">›</button>
+    </div>
+
+    <div class="schedule-scroll" #scheduleScrollEl (scroll)="onScheduleScroll($event)">
+      <!-- Week Days Header -->
+      <div class="schedule-header">
+        <div class="header-employee"></div>
+        <div class="header-day" *ngFor="let day of weekDays">
+          <div class="day-short">{{ day.dayName }}</div>
+          <div class="day-number">{{ day.dayNumber }}</div>
+        </div>
+        <div class="header-total">Итого</div>
+      </div>
+
+      <!-- Schedule Grid -->
+      <div class="schedule-grid">
+        <div class="schedule-row" *ngFor="let employee of filteredEmployees">
+          <div class="employee-name-cell">
+            <div class="employee-name">{{ employee.name }}</div>
+            <div class="employee-role">{{ getRoleLabel(employee.role) }}</div>
+          </div>
+
+          <div class="shift-cell"
+               *ngFor="let day of weekDays"
+               [class.has-shift]="getFilteredShift(employee.id, day.date)"
+               [class.shift-cell_error]="hasInlineShiftError(employee.id, day.date)">
+              <ng-container *ngIf="getFilteredShift(employee.id, day.date) as shift; else emptyShift">
+                <div class="shift-time-grid" [class.shift-time-grid_manager]="employee.role !== 'barista'">
+                  <div class="time-cell" (click)="$event.stopPropagation()">
+                    <span class="time-label">От</span>
+                    <div class="time-input-group" *ngIf="timeEntryMode === 'manual'; else startDropdown1">
+                      <input
+                        class="time-input time-input-part time-input-hour"
+                        type="text"
+                        inputmode="numeric"
+                        placeholder="--"
+                        [value]="getInlineTimePartValue(employee.id, day.date, 'start', 'hour')"
+                        (input)="onInlineTimePartInput(employee, day, 'start', 'hour', $event)"
+                        (keydown)="onInlineTimePartKeydown(employee, day, 'start', 'hour', $event)"
+                        (focus)="selectInlineInputText($event)"
+                        (click)="selectInlineInputText($event)"
+                        (blur)="onInlineTimeBlur(employee, day, $event)"
+                      />
+                      <span class="time-separator">:</span>
+                      <input
+                        class="time-input time-input-part time-input-minute"
+                        type="text"
+                        inputmode="numeric"
+                        placeholder="--"
+                        [value]="getInlineTimePartValue(employee.id, day.date, 'start', 'minute')"
+                        (input)="onInlineTimePartInput(employee, day, 'start', 'minute', $event)"
+                        (keydown)="onInlineTimePartKeydown(employee, day, 'start', 'minute', $event)"
+                        (focus)="selectInlineInputText($event)"
+                        (click)="selectInlineInputText($event)"
+                        (blur)="onInlineTimeBlur(employee, day, $event)"
+                      />
+                    </div>
+                    <ng-template #startDropdown1>
+                      <div class="time-input-group">
+                        <select
+                          #startHourSel1
+                          class="time-input time-select"
+                          [value]="getInlineTimePartValue(employee.id, day.date, 'start', 'hour')"
+                          (click)="$event.stopPropagation()"
+                          (change)="onInlineTimePartSelect(employee, day, 'start', 'hour', startHourSel1.value)"
+                        >
+                          <option value="" disabled>--</option>
+                          <option *ngFor="let h of getHourOptions(employee)" [value]="h">{{ h }}</option>
+                        </select>
+                        <span class="time-separator">:</span>
+                        <select
+                          #startMinuteSel1
+                          class="time-input time-select"
+                          [value]="getInlineTimePartValue(employee.id, day.date, 'start', 'minute')"
+                          (click)="$event.stopPropagation()"
+                          (change)="onInlineTimePartSelect(employee, day, 'start', 'minute', startMinuteSel1.value)"
+                        >
+                          <option value="" disabled>--</option>
+                          <option *ngFor="let m of minuteOptions" [value]="m">{{ m }}</option>
+                        </select>
+                      </div>
+                    </ng-template>
+                  </div>
+                  <div class="time-cell" (click)="$event.stopPropagation()">
+                    <span class="time-label">До</span>
+                    <div class="time-input-group" *ngIf="timeEntryMode === 'manual'; else endDropdown1">
+                      <input
+                        class="time-input time-input-part time-input-hour"
+                        type="text"
+                        inputmode="numeric"
+                        placeholder="--"
+                        [value]="getInlineTimePartValue(employee.id, day.date, 'end', 'hour')"
+                        (input)="onInlineTimePartInput(employee, day, 'end', 'hour', $event)"
+                        (keydown)="onInlineTimePartKeydown(employee, day, 'end', 'hour', $event)"
+                        (focus)="selectInlineInputText($event)"
+                        (click)="selectInlineInputText($event)"
+                        (blur)="onInlineTimeBlur(employee, day, $event)"
+                      />
+                      <span class="time-separator">:</span>
+                      <input
+                        class="time-input time-input-part time-input-minute"
+                        type="text"
+                        inputmode="numeric"
+                        placeholder="--"
+                        [value]="getInlineTimePartValue(employee.id, day.date, 'end', 'minute')"
+                        (input)="onInlineTimePartInput(employee, day, 'end', 'minute', $event)"
+                        (keydown)="onInlineTimePartKeydown(employee, day, 'end', 'minute', $event)"
+                        (focus)="selectInlineInputText($event)"
+                        (click)="selectInlineInputText($event)"
+                        (blur)="onInlineTimeBlur(employee, day, $event)"
+                      />
+                    </div>
+                    <ng-template #endDropdown1>
+                      <div class="time-input-group">
+                        <select
+                          #endHourSel1
+                          class="time-input time-select"
+                          [value]="getInlineTimePartValue(employee.id, day.date, 'end', 'hour')"
+                          (click)="$event.stopPropagation()"
+                          (change)="onInlineTimePartSelect(employee, day, 'end', 'hour', endHourSel1.value)"
+                        >
+                          <option value="" disabled>--</option>
+                          <option *ngFor="let h of getHourOptions(employee)" [value]="h">{{ h }}</option>
+                        </select>
+                        <span class="time-separator">:</span>
+                        <select
+                          #endMinuteSel1
+                          class="time-input time-select"
+                          [value]="getInlineTimePartValue(employee.id, day.date, 'end', 'minute')"
+                          (click)="$event.stopPropagation()"
+                          (change)="onInlineTimePartSelect(employee, day, 'end', 'minute', endMinuteSel1.value)"
+                        >
+                          <option value="" disabled>--</option>
+                          <option *ngFor="let m of minuteOptions" [value]="m">{{ m }}</option>
+                        </select>
+                      </div>
+                    </ng-template>
+                  </div>
+                </div>
+                <div class="shift-duration">{{ formatHoursLabel(calculateHours(shift.startTime, shift.endTime)) }}</div>
+                <div class="shift-role-category">{{ getRoleLabel(employee.role) }}</div>
+                <button
+                  class="cancel-shift-btn"
+                  type="button"
+                  (mousedown)="$event.preventDefault(); $event.stopPropagation()"
+                  (click)="cancelInlineShift(shift, $event)"
+                >
+                  Отмена смены
+                </button>
+              </ng-container>
+              <ng-template #emptyShift>
+                <div class="shift-time-grid shift-time-grid_empty">
+                  <div class="time-cell" (click)="$event.stopPropagation()">
+                    <span class="time-label">От</span>
+                    <div class="time-input-group" *ngIf="timeEntryMode === 'manual'; else startDropdown2">
+                      <input
+                        class="time-input time-input-part time-input-hour"
+                        type="text"
+                        inputmode="numeric"
+                        placeholder="--"
+                        [value]="getInlineTimePartValue(employee.id, day.date, 'start', 'hour')"
+                        (input)="onInlineTimePartInput(employee, day, 'start', 'hour', $event)"
+                        (keydown)="onInlineTimePartKeydown(employee, day, 'start', 'hour', $event)"
+                        (focus)="selectInlineInputText($event)"
+                        (click)="selectInlineInputText($event)"
+                        (blur)="onInlineTimeBlur(employee, day, $event)"
+                      />
+                      <span class="time-separator">:</span>
+                      <input
+                        class="time-input time-input-part time-input-minute"
+                        type="text"
+                        inputmode="numeric"
+                        placeholder="--"
+                        [value]="getInlineTimePartValue(employee.id, day.date, 'start', 'minute')"
+                        (input)="onInlineTimePartInput(employee, day, 'start', 'minute', $event)"
+                        (keydown)="onInlineTimePartKeydown(employee, day, 'start', 'minute', $event)"
+                        (focus)="selectInlineInputText($event)"
+                        (click)="selectInlineInputText($event)"
+                        (blur)="onInlineTimeBlur(employee, day, $event)"
+                      />
+                    </div>
+                    <ng-template #startDropdown2>
+                      <div class="time-input-group">
+                        <select
+                          #startHourSel2
+                          class="time-input time-select"
+                          [value]="getInlineTimePartValue(employee.id, day.date, 'start', 'hour')"
+                          (click)="$event.stopPropagation()"
+                          (change)="onInlineTimePartSelect(employee, day, 'start', 'hour', startHourSel2.value)"
+                        >
+                          <option value="" disabled>--</option>
+                          <option *ngFor="let h of getHourOptions(employee)" [value]="h">{{ h }}</option>
+                        </select>
+                        <span class="time-separator">:</span>
+                        <select
+                          #startMinuteSel2
+                          class="time-input time-select"
+                          [value]="getInlineTimePartValue(employee.id, day.date, 'start', 'minute')"
+                          (click)="$event.stopPropagation()"
+                          (change)="onInlineTimePartSelect(employee, day, 'start', 'minute', startMinuteSel2.value)"
+                        >
+                          <option value="" disabled>--</option>
+                          <option *ngFor="let m of minuteOptions" [value]="m">{{ m }}</option>
+                        </select>
+                      </div>
+                    </ng-template>
+                  </div>
+                  <div class="time-cell" (click)="$event.stopPropagation()">
+                    <span class="time-label">До</span>
+                    <div class="time-input-group" *ngIf="timeEntryMode === 'manual'; else endDropdown2">
+                      <input
+                        class="time-input time-input-part time-input-hour"
+                        type="text"
+                        inputmode="numeric"
+                        placeholder="--"
+                        [value]="getInlineTimePartValue(employee.id, day.date, 'end', 'hour')"
+                        (input)="onInlineTimePartInput(employee, day, 'end', 'hour', $event)"
+                        (keydown)="onInlineTimePartKeydown(employee, day, 'end', 'hour', $event)"
+                        (focus)="selectInlineInputText($event)"
+                        (click)="selectInlineInputText($event)"
+                        (blur)="onInlineTimeBlur(employee, day, $event)"
+                      />
+                      <span class="time-separator">:</span>
+                      <input
+                        class="time-input time-input-part time-input-minute"
+                        type="text"
+                        inputmode="numeric"
+                        placeholder="--"
+                        [value]="getInlineTimePartValue(employee.id, day.date, 'end', 'minute')"
+                        (input)="onInlineTimePartInput(employee, day, 'end', 'minute', $event)"
+                        (keydown)="onInlineTimePartKeydown(employee, day, 'end', 'minute', $event)"
+                        (focus)="selectInlineInputText($event)"
+                        (click)="selectInlineInputText($event)"
+                        (blur)="onInlineTimeBlur(employee, day, $event)"
+                      />
+                    </div>
+                    <ng-template #endDropdown2>
+                      <div class="time-input-group">
+                        <select
+                          #endHourSel2
+                          class="time-input time-select"
+                          [value]="getInlineTimePartValue(employee.id, day.date, 'end', 'hour')"
+                          (click)="$event.stopPropagation()"
+                          (change)="onInlineTimePartSelect(employee, day, 'end', 'hour', endHourSel2.value)"
+                        >
+                          <option value="" disabled>--</option>
+                          <option *ngFor="let h of getHourOptions(employee)" [value]="h">{{ h }}</option>
+                        </select>
+                        <span class="time-separator">:</span>
+                        <select
+                          #endMinuteSel2
+                          class="time-input time-select"
+                          [value]="getInlineTimePartValue(employee.id, day.date, 'end', 'minute')"
+                          (click)="$event.stopPropagation()"
+                          (change)="onInlineTimePartSelect(employee, day, 'end', 'minute', endMinuteSel2.value)"
+                        >
+                          <option value="" disabled>--</option>
+                          <option *ngFor="let m of minuteOptions" [value]="m">{{ m }}</option>
+                        </select>
+                      </div>
+                    </ng-template>
+                  </div>
+                </div>
+                <button
+                  class="clear-draft-btn"
+                  type="button"
+                  *ngIf="hasInlineDraftValue(employee.id, day.date)"
+                  (mousedown)="$event.preventDefault(); $event.stopPropagation()"
+                  (click)="clearInlineDraft(employee, day, $event)"
+                  title="Сбросить введенное время"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 6h18"/>
+                    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                    <line x1="10" y1="11" x2="10" y2="17"/>
+                    <line x1="14" y1="11" x2="14" y2="17"/>
+                  </svg>
+                  Сбросить время
+                </button>
+              </ng-template>
+           </div>
+          <div class="employee-week-total">
+            {{ formatHoursLabel(getEmployeeWeeklyHours(employee.id)) }}
+          </div>
+        </div>
+        </div>
+      </div>
+
+    <!-- Sticky bottom scrollbar for the schedule table, mirrors .schedule-scroll -->
+    <div
+      class="sticky-hscroll"
+      *ngIf="showStickyScrollbar"
+      #stickyHscrollEl
+      (scroll)="onStickyScrollbarScroll($event)"
+    >
+      <div class="sticky-hscroll-inner" [style.width.px]="scheduleContentWidth"></div>
+    </div>
+
+    <!-- Tabs Navigation -->
+    <div class="tabs-navigation">
+      <button class="tab-btn"
+              [class.active]="activeTab === 'preferences'"
+              (click)="switchTab('preferences')">
+        Пожелания по графику
+      </button>
+    </div>
+
+    <!-- Tab Content Container -->
+    <div class="tab-content-container">
+      <!-- Work Preferences Tab with Gantt Chart -->
+      <div class="tab-content preferences-tab" *ngIf="activeTab === 'preferences'">
+        <h2 class="content-title">Пожелания работников по составлению графика</h2>
+        <p class="content-subtitle">{{ ganttDateRange }}</p>
+
+        <!-- Info banner when no wishes -->
+        <div class="gantt-info-banner" *ngIf="ganttWishes.length === 0">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="16" x2="12" y2="12"/>
+            <line x1="12" y1="8" x2="12.01" y2="8"/>
+          </svg>
+          <span>На следующую неделю нет пожеланий от сотрудников</span>
+        </div>
+
+        <!-- Gantt Chart -->
+        <div class="gantt-container" *ngIf="ganttWishes.length > 0">
+          <!-- Gantt Header with Time -->
+          <div class="gantt-header">
+            <div class="gantt-day-col">День</div>
+            <div class="gantt-timeline-header">
+              <div class="gantt-hour-label" *ngFor="let hour of timelineHours">
+                {{ hour }}
+              </div>
+            </div>
+          </div>
+
+          <!-- Gantt Rows - ИСПОЛЬЗУЕМ nextWeekDays вместо weekDays -->
+          <div class="gantt-row" *ngFor="let day of nextWeekDays">
+            <div class="gantt-day-label">
+              <span class="gantt-day-name">{{ day.dayName }}</span>
+              <span class="gantt-day-number">{{ day.dayNumber }}</span>
+            </div>
+            <div class="gantt-timeline-container">
+              <!-- Background grid -->
+              <div class="gantt-timeline-grid">
+                <div class="gantt-hour-cell" *ngFor="let hour of timelineHours"></div>
+              </div>
+
+              <!-- Wishes bars for this day -->
+              <div class="gantt-wishes-layer">
+                <div class="gantt-wish-bar"
+                    *ngFor="let wish of getWishesForDay(day.dayName)"
+                    [style.left.%]="(wish.startHour - 8) * 100 / 15"
+                    [style.width.%]="wish.duration * 100 / 15"
+                    [style.top.px]="10"
+                    [class.selected]="wish.selected"
+                    [attr.title]="wish.employeeName + ': ' + wish.startTime + ' - ' + wish.endTime"
+                    (click)="toggleWishSelection(wish)">
+                  <span class="gantt-wish-name">{{ wish.employeeName }}</span>
+                  <span class="gantt-wish-time">{{ wish.startTime }} - {{ wish.endTime }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="gantt-actions" *ngIf="ganttWishes.length > 0">
+          <button class="btn-secondary" (click)="resetGantt()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="1 4 1 10 7 10"/>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+            </svg>
+            Сбросить выбор
+          </button>
+          <button class="btn-primary" (click)="addSelectedWishesToCalendar()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            Добавить график в календарь
+          </button>
+        </div>
+
+        <!-- Selection Summary -->
+        <div class="selection-summary" *ngIf="hasSelectedWishes()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+          <span>Выбрано: {{ getSelectedWishesCount() }} пожеланий</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+</app-legacy-layout>
